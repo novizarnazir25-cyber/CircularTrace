@@ -1,0 +1,619 @@
+﻿// ============================================================================
+// CIRCULARTRACE - Prisma Relational Database Schema (PostgreSQL)
+// Enterprise-Grade Blockchain-Based Coffee Traceability & Circular Economy
+// ============================================================================
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  FARMER
+  FARMER_VERIFIER
+  PROCESSOR
+  PROCESSOR_VERIFIER
+  WAREHOUSE_EXPORTER
+  WAREHOUSE_QA_VERIFIER
+  ROASTERY
+  ROASTERY_VERIFIER
+  PRINCIPAL_ADMIN
+}
+
+enum OrgType {
+  FARMER_GROUP
+  COOPERATIVE
+  PROCESSOR_FACILITY
+  WAREHOUSE_EXPORTER
+  ROASTERY
+  ENTERPRISE
+  GOVERNMENT_AUDITOR
+  PRINCIPAL
+}
+
+enum VerificationStatus {
+  RECORDED   // 🟠 Data entered by stakeholder
+  VERIFIED   // 🟢 Audited and approved by verifier
+  PUBLISHED  // 🔵 Released to public DPP / QR passport
+  REVISION   // 🔴 Requires revision by stakeholder
+}
+
+enum LotType {
+  CHERRY
+  PARCHMENT
+  GREEN_BEAN
+  SPECIALTY_GREEN_BEAN
+  COMMERCIAL_GREEN_BEAN
+  REJECT_GREEN_BEAN
+  ROASTED_BEANS
+  PACKAGED_PRODUCT
+}
+
+model Organization {
+  id                 String       @id @default(uuid())
+  orgCode            String       @unique
+  name               String
+  type               OrgType
+  address            String
+  village            String?
+  district           String
+  province           String
+  country            String       @default("Indonesia")
+  picName            String
+  telephone          String
+  email              String       @unique
+  contractNumber     String?
+  contractStartDate  DateTime?
+  contractEndDate    DateTime?
+  subscriptionStatus String       @default("ACTIVE")
+  blockchainAccountId String?
+  isActive           Boolean      @default(true)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  users              User[]
+  farms              Farm[]
+  lotsCreated        Lot[]        @relation("OrgLots")
+  contracts          Contract[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String         @id @default(uuid())
+  userCode       String         @unique
+  email          String         @unique
+  passwordHash   String
+  fullName       String
+  phone          String?
+  role           UserRole
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  isActive       Boolean        @default(false)
+  isEmailVerified Boolean       @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  farmsManaged   Farm[]         @relation("FarmerUser")
+  harvestsRecorded Harvest[]
+  lotsCreated    Lot[]          @relation("UserLots")
+  verifications  Verification[] @relation("VerifierUser")
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+model Contract {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contractNumber String       @unique
+  title          String
+  startDate      DateTime
+  endDate        DateTime
+  status         String       @default("ACTIVE")
+  termsUrl       String?
+  createdAt      DateTime     @default(now())
+
+  @@map("contracts")
+}
+
+model Farm {
+  id             String        @id @default(uuid())
+  farmCode       String        @unique
+  name           String
+  farmerId       String
+  farmer         User          @relation("FarmerUser", fields: [farmerId], references: [id])
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  village        String
+  district       String
+  province       String
+  country        String        @default("Indonesia")
+  farmAreaHa     Decimal       @db.Decimal(8, 2)
+  coffeeVariety  String
+  altitudeMasl   Int
+  plantingYear   Int
+  shadeSystem    String
+  certifications String[]
+  latitude       Decimal       @db.Decimal(10, 7)
+  longitude      Decimal       @db.Decimal(10, 7)
+  createdAt      DateTime      @default(now())
+
+  polygons       FarmPolygon[]
+  harvests       Harvest[]
+
+  @@map("farms")
+}
+
+model FarmPolygon {
+  id          String   @id @default(uuid())
+  farmId      String
+  farm        Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  coordinates Json
+  areaCalculated Decimal @db.Decimal(8, 2)
+  createdAt   DateTime @default(now())
+
+  @@map("farm_polygons")
+}
+
+model Lot {
+  id             String             @id @default(uuid())
+  lotNumber      String             @unique
+  lotType        LotType
+  weightKg       Decimal            @db.Decimal(10, 2)
+  status         VerificationStatus @default(RECORDED)
+  organizationId String
+  organization   Organization       @relation("OrgLots", fields: [organizationId], references: [id])
+  createdById    String
+  createdBy      User               @relation("UserLots", fields: [createdById], references: [id])
+  currentStage   String
+  metadata       Json?
+  blockchainTxHash String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  childRelations  LotGenealogy[]    @relation("ParentLot")
+  parentRelations LotGenealogy[]    @relation("ChildLot")
+
+  harvest          Harvest?
+  processingInput  ProcessingBatch[] @relation("InputLot")
+  processingOutput ProcessingBatch[] @relation("OutputLot")
+  allocationsInput WarehouseAllocation[] @relation("InputGreenBean")
+  roastBatches     RoastBatch[]
+  qrCodes          QrCode[]
+  verifications    Verification[]
+  chainTransfers   ChainTransfer[]   @relation("TransferLot")
+  cciScores        CciScore[]
+  csdiScores       CsdiScore[]
+
+  @@map("lots")
+}
+
+model LotGenealogy {
+  id                 String   @id @default(uuid())
+  parentLotId        String
+  parentLot          Lot      @relation("ParentLot", fields: [parentLotId], references: [id], onDelete: Cascade)
+  childLotId         String
+  childLot           Lot      @relation("ChildLot", fields: [childLotId], references: [id], onDelete: Cascade)
+  transformationType String
+  yieldRatioPct      Decimal  @db.Decimal(6, 2)
+  timestamp          DateTime @default(now())
+
+  @@unique([parentLotId, childLotId])
+  @@map("lot_genealogy")
+}
+
+model Harvest {
+  id            String   @id @default(uuid())
+  lotId         String   @unique
+  lot           Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  farmId        String
+  farm          Farm     @relation(fields: [farmId], references: [id])
+  recorderId    String
+  recorder      User     @relation(fields: [recorderId], references: [id])
+  harvestDate   DateTime
+  coffeeVariety String
+  cherryWeight  Decimal  @db.Decimal(10, 2)
+  ripenessPct   Decimal  @db.Decimal(5, 2)
+  harvestMethod String
+  notes         String?
+  photoUrl      String?
+  bastDocUrl    String?
+  createdAt     DateTime @default(now())
+
+  @@map("harvests")
+}
+
+enum ProcessingMethod {
+  NATURAL
+  FULL_WASHED
+  SEMI_WASHED
+  HONEY
+  WET_HULLED
+  ANAEROBIC
+  CARBONIC_MACERATION
+  EXPERIMENTAL
+}
+
+enum WasteType {
+  COFFEE_PULP
+  COFFEE_SKIN
+  HUSK
+  MUCILAGE
+  PARCHMENT
+  WASTEWATER
+  DEFECTIVE_BEANS
+  BIOMASS_OTHER
+}
+
+enum ValorizationMethod {
+  CASCARA
+  COMPOST
+  ANIMAL_FEED
+  BIOCHAR
+  ACTIVATED_CARBON
+  BIOMATERIAL
+  BEVERAGE
+  FERTILIZER
+  ENERGY
+  COSMETICS
+  FOOD_INGREDIENT
+  OTHER
+}
+
+model ProcessingBatch {
+  id                 String           @id @default(uuid())
+  batchNumber        String           @unique
+  inputLotId         String
+  inputLot           Lot              @relation("InputLot", fields: [inputLotId], references: [id])
+  outputLotId        String?
+  outputLot          Lot?             @relation("OutputLot", fields: [outputLotId], references: [id])
+  method             ProcessingMethod
+  startDate          DateTime
+  endDate            DateTime?
+  inputCherryWeight  Decimal          @db.Decimal(10, 2)
+  outputGreenBeanWeight Decimal?      @db.Decimal(10, 2)
+  waterUsedLiters    Decimal          @default(0) @db.Decimal(10, 2)
+  energyUsedKwh      Decimal          @default(0) @db.Decimal(10, 2)
+  fermentationHours  Int?
+  fermentationTempC  Decimal?         @db.Decimal(4, 1)
+  dryingMethod       String?
+  dryingDays         Int?
+  finalMoisturePct   Decimal?         @db.Decimal(4, 2)
+  notes              String?
+  status             VerificationStatus @default(RECORDED)
+  createdAt          DateTime         @default(now())
+
+  wasteRecords       WasteRecord[]
+  materialBalance    MaterialBalance?
+
+  @@map("processing_batches")
+}
+
+model WasteRecord {
+  id               String      @id @default(uuid())
+  batchId          String
+  batch            ProcessingBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  wasteType        WasteType
+  quantityGenerated Decimal    @db.Decimal(10, 2)
+  unit             String      @default("kg")
+  notes            String?
+  createdAt        DateTime    @default(now())
+
+  valorizations    WasteValorization[]
+
+  @@map("waste_records")
+}
+
+model WasteValorization {
+  id                 String             @id @default(uuid())
+  wasteRecordId      String
+  wasteRecord        WasteRecord        @relation(fields: [wasteRecordId], references: [id], onDelete: Cascade)
+  valorizedQuantity  Decimal            @db.Decimal(10, 2)
+  destination        String
+  valorizationMethod ValorizationMethod
+  productOutcome     String
+  economicValueIdr   Decimal?           @db.Decimal(12, 2)
+  createdAt          DateTime           @default(now())
+
+  @@map("waste_valorizations")
+}
+
+model MaterialBalance {
+  id               String          @id @default(uuid())
+  batchId          String          @unique
+  batch            ProcessingBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  inputWeightKg    Decimal         @db.Decimal(10, 2)
+  productWeightKg  Decimal         @db.Decimal(10, 2)
+  byproductsKg     Decimal         @db.Decimal(10, 2)
+  wasteKg          Decimal         @db.Decimal(10, 2)
+  processLossKg    Decimal         @db.Decimal(10, 2)
+  yieldPct         Decimal         @db.Decimal(6, 2)
+  valorizationPct  Decimal         @db.Decimal(6, 2)
+  isBalanced       Boolean         @default(true)
+  discrepancyKg    Decimal         @default(0) @db.Decimal(10, 2)
+  verifiedAt       DateTime?
+
+  @@map("material_balances")
+}
+
+model WarehouseAllocation {
+  id                   String   @id @default(uuid())
+  inputGreenBeanLotId  String
+  inputGreenBeanLot    Lot      @relation("InputGreenBean", fields: [inputGreenBeanLotId], references: [id])
+  totalInputWeightKg   Decimal  @db.Decimal(10, 2)
+  specialtyWeightKg    Decimal  @db.Decimal(10, 2)
+  specialtyChildLotId  String?
+  lowGradeWeightKg     Decimal  @db.Decimal(10, 2)
+  lowGradeChildLotId   String?
+  rejectWeightKg       Decimal  @db.Decimal(10, 2)
+  rejectChildLotId     String?
+  moisturePct          Decimal  @db.Decimal(4, 2)
+  defectCount          Int
+  screenSize           String?
+  status               VerificationStatus @default(RECORDED)
+  createdAt            DateTime @default(now())
+
+  exportDocuments      ExportDocument[]
+
+  @@map("warehouse_allocations")
+}
+
+enum ExportDocType {
+  COMMERCIAL_INVOICE
+  PACKING_LIST
+  CERTIFICATE_OF_ORIGIN
+  PHYTOSANITARY_CERTIFICATE
+  QUALITY_CERTIFICATE
+  BILL_OF_LADING
+  SALES_CONTRACT
+  EXPORT_DECLARATION
+  OTHER
+}
+
+model ExportDocument {
+  id            String              @id @default(uuid())
+  allocationId  String
+  allocation    WarehouseAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  docType       ExportDocType
+  docNumber     String
+  issuer        String
+  issueDate     DateTime
+  fileUrl       String
+  fileHashSha256 String
+  isVerified    Boolean             @default(false)
+  createdAt     DateTime            @default(now())
+
+  @@map("export_documents")
+}
+
+enum RoastLevel {
+  LIGHT
+  MEDIUM_LIGHT
+  MEDIUM
+  MEDIUM_DARK
+  DARK
+}
+
+model RoastBatch {
+  id                 String      @id @default(uuid())
+  roastBatchNumber   String      @unique
+  greenBeanLotId     String
+  greenBeanLot       Lot         @relation(fields: [greenBeanLotId], references: [id])
+  roasterMachine     String
+  chargeWeightKg     Decimal     @db.Decimal(10, 2)
+  chargeTempC        Decimal     @db.Decimal(5, 1)
+  firstCrackTimeMin  Decimal     @db.Decimal(4, 2)
+  dropTempC          Decimal     @db.Decimal(5, 1)
+  totalDurationMin   Decimal     @db.Decimal(4, 2)
+  roastLevel         RoastLevel
+  finalRoastedWeight Decimal     @db.Decimal(10, 2)
+  roastYieldPct      Decimal     @db.Decimal(5, 2)
+  roastCurveDataJson Json?
+  status             VerificationStatus @default(RECORDED)
+  createdAt          DateTime    @default(now())
+
+  packagingBatches   PackagingBatch[]
+  sensoryProfile     SensoryProfile?
+
+  @@map("roast_batches")
+}
+
+model PackagingBatch {
+  id               String   @id @default(uuid())
+  packBatchNumber  String   @unique
+  roastBatchId     String
+  roastBatch       RoastBatch @relation(fields: [roastBatchId], references: [id], onDelete: Cascade)
+  packSizeGrams    Int
+  numberOfPacks    Int
+  totalPackWeightKg Decimal @db.Decimal(10, 2)
+  packagingType    String
+  productName      String
+  bestBeforeDate   DateTime
+  createdAt        DateTime @default(now())
+
+  @@map("packaging_batches")
+}
+
+model SensoryProfile {
+  id             String     @id @default(uuid())
+  roastBatchId   String     @unique
+  roastBatch     RoastBatch @relation(fields: [roastBatchId], references: [id], onDelete: Cascade)
+  aromaScore     Decimal    @db.Decimal(3, 1)
+  acidityScore   Decimal    @db.Decimal(3, 1)
+  sweetnessScore Decimal    @db.Decimal(3, 1)
+  bodyScore      Decimal    @db.Decimal(3, 1)
+  aftertasteScore Decimal   @db.Decimal(3, 1)
+  balanceScore   Decimal    @db.Decimal(3, 1)
+  overallScore   Decimal    @db.Decimal(3, 1)
+  cuppingScoreTotal Decimal @db.Decimal(4, 2)
+  flavorNotes    String[]
+  qGraderName    String?
+  createdAt      DateTime   @default(now())
+
+  @@map("sensory_profiles")
+}
+
+enum VerificationStage {
+  FARMER_GATE
+  PROCESSOR_GATE
+  WAREHOUSE_QA_GATE
+  ROASTERY_GATE
+}
+
+model Verification {
+  id               String             @id @default(uuid())
+  verificationStage VerificationStage
+  lotId            String
+  lot              Lot                @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  verifierId       String
+  verifier         User               @relation("VerifierUser", fields: [verifierId], references: [id])
+  status           VerificationStatus
+  brixValue        Decimal?           @db.Decimal(4, 1)
+  bastNumber       String?
+  bastDocumentUrl  String?
+  remarks          String
+  evidenceUrl      String?
+  blockchainTxHash String?
+  signedAt         DateTime           @default(now())
+
+  @@map("verifications")
+}
+
+model CciIndicator {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  category    String
+  name        String
+  description String?
+  weightPct   Decimal  @db.Decimal(5, 2)
+  minVal      Decimal  @default(0) @db.Decimal(6, 2)
+  maxVal      Decimal  @default(100) @db.Decimal(6, 2)
+  isActive    Boolean  @default(true)
+  version     Int      @default(1)
+
+  @@map("cci_indicators")
+}
+
+model CciScore {
+  id             String   @id @default(uuid())
+  lotId          String
+  lot            Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  totalScore     Decimal  @db.Decimal(5, 2)
+  farmerSubscore Decimal  @db.Decimal(5, 2)
+  procSubscore   Decimal  @db.Decimal(5, 2)
+  tier           String
+  breakdownJson  Json
+  calculatedAt   DateTime @default(now())
+
+  @@map("cci_scores")
+}
+
+model CsdiIndicator {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  pillar      String
+  name        String
+  weightPct   Decimal  @db.Decimal(5, 2)
+  isActive    Boolean  @default(true)
+  version     Int      @default(1)
+
+  @@map("csdi_indicators")
+}
+
+model CsdiScore {
+  id             String   @id @default(uuid())
+  lotId          String
+  lot            Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  totalScore     Decimal  @db.Decimal(5, 2)
+  envSubscore    Decimal  @db.Decimal(5, 2)
+  econSubscore   Decimal  @db.Decimal(5, 2)
+  socSubscore    Decimal  @db.Decimal(5, 2)
+  tier           String
+  breakdownJson  Json
+  calculatedAt   DateTime @default(now())
+
+  @@map("csdi_scores")
+}
+
+enum TransferStatus {
+  PREPARED
+  DISPATCHED
+  RECEIVED
+  VERIFIED
+}
+
+model ChainTransfer {
+  id             String         @id @default(uuid())
+  transferNumber String         @unique
+  lotId          String
+  lot            Lot            @relation("TransferLot", fields: [lotId], references: [id])
+  senderOrgId    String
+  receiverOrgId  String
+  quantitySent   Decimal        @db.Decimal(10, 2)
+  quantityReceived Decimal?     @db.Decimal(10, 2)
+  dateSent       DateTime       @default(now())
+  dateReceived   DateTime?
+  transporter    String?
+  vehicleNumber  String?
+  bastDocUrl     String?
+  status         TransferStatus @default(PREPARED)
+  blockchainHash String?
+
+  @@map("chain_transfers")
+}
+
+enum QrPassportType {
+  EXPORT_B2B
+  CONSUMER_B2C
+}
+
+model QrCode {
+  id             String         @id @default(uuid())
+  qrCodeId       String         @unique
+  lotId          String
+  lot            Lot            @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  qrType         QrPassportType
+  publicTraceUrl String
+  svgData        String?
+  scanCount      Int            @default(0)
+  publishedAt    DateTime       @default(now())
+
+  @@map("qr_codes")
+}
+
+model BlockchainTransaction {
+  id             String   @id @default(uuid())
+  txHash         String   @unique
+  blockNumber    Int
+  eventType      String
+  lotId          String
+  actorId        String
+  payloadHash    String
+  previousTxHash String
+  signature      String
+  timestamp      DateTime @default(now())
+
+  @@map("blockchain_transactions")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  action         String
+  entityType     String
+  entityId       String
+  previousState  Json?
+  newState       Json?
+  ipAddress      String?
+  blockchainTx   String?
+  timestamp      DateTime @default(now())
+
+  @@map("audit_logs")
+}

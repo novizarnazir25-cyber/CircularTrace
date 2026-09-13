@@ -1,0 +1,521 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id                  String     @id @default(uuid())
+  businessId          String     @unique // e.g. ORG-SLK-001
+  name                String
+  type                String     // FARMER_GROUP, PROCESSOR, WAREHOUSE, ROASTERY, AUTHORITY
+  address             String?
+  province            String?
+  district            String?
+  country             String     @default("Indonesia")
+  pic                 String?
+  phone               String?
+  email               String?
+  contractNumber      String?
+  contractStartDate   DateTime?
+  contractEndDate     DateTime?
+  subscriptionStatus  String     @default("ACTIVE") // ACTIVE, TRIAL, SUSPENDED, EXPIRED
+  blockchainAccountId String?
+  isActive            Boolean    @default(true)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  users               User[]
+  lots                Lot[]
+  auditLogs           AuditLog[]
+  contracts           Contract[]
+  processingBatches   ProcessingBatch[]
+  warehouseAllocations WarehouseAllocation[]
+  roastBatches        RoastBatch[]
+}
+
+model User {
+  id             String         @id @default(uuid())
+  email          String         @unique
+  name           String
+  passwordHash   String
+  status         String         @default("PENDING_ACTIVATION") // ACTIVE, PENDING_ACTIVATION, SUSPENDED
+  organizationId String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization   Organization?  @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  userRoles      UserRole[]
+  verifications  Verification[]
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+  harvests       Harvest[]
+  processingBatches ProcessingBatch[]
+  warehouseAllocations WarehouseAllocation[]
+  roastBatches        RoastBatch[]
+  packagingBatches    PackagingBatch[]
+}
+
+model Role {
+  id          String     @id @default(uuid())
+  code        String     @unique // ROLE_ADMIN, ROLE_FARMER, ROLE_FARMER_VERIFIER, etc.
+  name        String
+  description String?
+
+  userRoles   UserRole[]
+}
+
+model UserRole {
+  id     String @id @default(uuid())
+  userId String
+  roleId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+model Farm {
+  id               String        @id @default(uuid())
+  farmCode         String        @unique // FM-SLK-001
+  name             String
+  village          String?
+  district         String?
+  province         String?
+  country          String        @default("Indonesia")
+  areaHa           Float         @default(1.0)
+  coffeeVariety    String?       // Arabica Typica, Kartika, Sigarar Utang
+  altitudeMeters   Int?          // 1450m
+  plantingYear     Int?
+  shadeSystem      String?       // Agroforestry, Semi-Shade, Full Sun
+  certification    String?       // Organic, FairTrade, Conventional
+  coordinatesJson  String?       // center lat, lng
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  polygons         FarmPolygon[]
+  harvests         Harvest[]
+}
+
+model FarmPolygon {
+  id             String    @id @default(uuid())
+  farmId         String
+  polygonGeoJson String    // GeoJSON polygon coordinates
+  totalAreaHa    Float
+  isVerified     Boolean   @default(false)
+  verifiedAt     DateTime?
+
+  farm           Farm      @relation(fields: [farmId], references: [id], onDelete: Cascade)
+}
+
+model Harvest {
+  id             String    @id @default(uuid())
+  harvestCode    String    @unique // HV-2026-0001
+  farmId         String
+  farmerUserId   String
+  harvestDate    DateTime  @default(now())
+  coffeeVariety  String
+  cherryWeightKg Float
+  ripenessPercent Float    @default(95.0)
+  harvestMethod  String    @default("Selective Hand Picking")
+  notes          String?
+  photoUrlsJson  String?   // JSON array of photo URLs
+  createdAt      DateTime  @default(now())
+
+  farm           Farm      @relation(fields: [farmId], references: [id], onDelete: Restrict)
+  farmerUser     User      @relation(fields: [farmerUserId], references: [id], onDelete: Restrict)
+  lots           Lot[]
+}
+
+model Lot {
+  id                  String             @id @default(uuid())
+  lotCode             String             @unique // CT-ID-SLK-CH-2026-000001
+  lotType             String             // CHERRY, GREEN_BEAN, GREEN_BEAN_SPECIALTY, GREEN_BEAN_LOW_GRADE, GREEN_BEAN_REJECT, ROASTED, PACKAGED
+  status              String             @default("RECORDED") // RECORDED, VERIFIED, PUBLISHED, REVISION_REQUIRED
+  initialQuantity     Float
+  currentQuantity     Float
+  unit                String             @default("kg")
+  brixValue           Float?             // e.g. 21.5 °Bx
+  organizationId      String
+  createdByUserId     String
+  harvestId           String?
+  metadataJson        String?            // Flexible attributes (variety, altitude, moisture, roast level)
+  qrCodeUrl           String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  harvest             Harvest?           @relation(fields: [harvestId], references: [id], onDelete: SetNull)
+  verifications       Verification[]
+  events              LotEvent[]
+  blockchainTx        BlockchainTransaction[]
+  parentRelationships LotRelationship[]  @relation("ChildLotRelations")
+  childRelationships  LotRelationship[]  @relation("ParentLotRelations")
+  processingInputs    ProcessingBatch[]  @relation("InputLot")
+  processingOutputs   ProcessingBatch[]  @relation("OutputLot")
+  cciScores           CciScore[]
+  csdiScores          CsdiScore[]
+  warehouseAllocations WarehouseAllocation[] @relation("ParentAllocation")
+  qualityGrades       QualityGrade[]
+  exportDocuments     ExportDocument[]
+  qrCodes             QrCode[]
+  roastInputs         RoastBatch[]      @relation("RoastInputLot")
+  roastOutputs        RoastBatch[]      @relation("RoastOutputLot")
+  packagingInputs     PackagingBatch[]  @relation("PackagingInputLot")
+  packagingOutputs    PackagingBatch[]  @relation("PackagingOutputLot")
+}
+
+model LotRelationship {
+  id                 String   @id @default(uuid())
+  parentLotId        String
+  childLotId         String
+  transformationType String   // PROCESSING, ALLOCATION_SPECIALTY, ALLOCATION_LOWGRADE, ALLOCATION_REJECT, ROASTING, PACKAGING
+  yieldPercent       Float?
+  lossPercent        Float?
+  notes              String?
+  createdAt          DateTime @default(now())
+
+  parentLot          Lot      @relation("ParentLotRelations", fields: [parentLotId], references: [id], onDelete: Cascade)
+  childLot           Lot      @relation("ChildLotRelations", fields: [childLotId], references: [id], onDelete: Cascade)
+
+  @@unique([parentLotId, childLotId])
+}
+
+model ProcessingBatch {
+  id                   String            @id @default(uuid())
+  batchCode            String            @unique // PB-2026-0001
+  inputLotId           String
+  outputLotId          String?
+  method               String            // Natural, Full Washed, Semi-Washed, Honey, Anaerobic, etc.
+  startDate            DateTime          @default(now())
+  endDate              DateTime?
+  inputWeightKg        Float
+  waterUsedLiters      Float             @default(0.0)
+  energyUsedKwh        Float             @default(0.0)
+  fermentationHours    Float?
+  fermentationTempC    Float?
+  dryingMethod         String?           // Raised African Beds, Solar Dome, Patio
+  dryingDays           Int?
+  finalMoisturePercent Float?            // e.g. 11.2%
+  greenBeanWeightKg    Float?
+  status               String            @default("IN_PROGRESS") // IN_PROGRESS, COMPLETED, VERIFIED
+  processorUserId      String
+  organizationId       String
+  notes                String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  inputLot             Lot               @relation("InputLot", fields: [inputLotId], references: [id], onDelete: Restrict)
+  outputLot            Lot?              @relation("OutputLot", fields: [outputLotId], references: [id], onDelete: SetNull)
+  processorUser        User              @relation(fields: [processorUserId], references: [id], onDelete: Restrict)
+  organization         Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  wasteRecords         WasteRecord[]
+  materialBalance      MaterialBalance?
+}
+
+model WasteRecord {
+  id                 String          @id @default(uuid())
+  batchId            String
+  wasteType          String          // COFFEE_PULP, COFFEE_SKIN, HUSK, MUCILAGE, PARCHMENT, WASTEWATER, DEFECTIVE_BEANS, OTHER_BIOMASS
+  quantity           Float
+  unit               String          @default("kg")
+  destination        String          // VALORIZED, COMPOSTED_ONSITE, DISCHARGED, LANDFILL
+  valorizedQuantity  Float           @default(0.0)
+  valorizationMethod String?         // CASCARA, COMPOST, ANIMAL_FEED, BIOCHAR, ACTIVATED_CARBON, BIOMATERIAL, FERTILIZER, ENERGY
+  valorizationRate   Float           @default(0.0)
+  createdAt          DateTime        @default(now())
+
+  batch              ProcessingBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+}
+
+model MaterialBalance {
+  id                  String          @id @default(uuid())
+  batchId             String          @unique
+  inputCherryKg       Float
+  greenBeanYieldKg    Float
+  byProductsTotalKg   Float
+  wasteTotalKg        Float
+  processLossKg       Float
+  yieldPercent        Float           // (GreenBean / InputCherry) * 100
+  valorizationPercent Float           // (ValorizedWaste / TotalWaste) * 100
+  lossPercent         Float           // (Loss / Input) * 100
+  isBalanced          Boolean         @default(true)
+  anomalyWarning      String?
+  createdAt           DateTime        @default(now())
+
+  batch               ProcessingBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+}
+
+model WarehouseAllocation {
+  id                  String   @id @default(uuid())
+  allocationCode      String   @unique // ALC-2026-0001
+  parentLotId         String
+  totalInputWeightKg  Float
+  specialtyWeightKg   Float
+  specialtyChildLotId String?
+  lowGradeWeightKg    Float
+  lowGradeChildLotId  String?
+  rejectWeightKg      Float
+  rejectChildLotId    String?
+  isBalanced          Boolean  @default(true)
+  warehouseUserId     String
+  organizationId      String
+  status              String   @default("PENDING_QA") // PENDING_QA, VERIFIED_FOR_EXPORT, REVISION_REQUIRED
+  notes               String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  parentLot           Lot          @relation("ParentAllocation", fields: [parentLotId], references: [id], onDelete: Restrict)
+  warehouseUser       User         @relation(fields: [warehouseUserId], references: [id], onDelete: Restrict)
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+}
+
+model QualityGrade {
+  id                     String   @id @default(uuid())
+  lotId                  String
+  cuppingScore           Float?   // e.g. 86.5 SCAA points
+  defectCountPrimary     Int      @default(0)
+  defectCountSecondary   Int      @default(0)
+  screenSize             String?  // e.g. Screen 16-18
+  moistureContentPercent Float?   // e.g. 11.2%
+  waterActivity          Float?   // e.g. 0.58 aw
+  aromaScore             Float?
+  acidityScore           Float?
+  sweetnessScore         Float?
+  bodyScore              Float?
+  flavorNotes            String?  // e.g. "Chocolate, Citrus, Caramel, Jasmine"
+  graderName             String?
+  gradedAt               DateTime @default(now())
+
+  lot                    Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model ExportDocument {
+  id             String   @id @default(uuid())
+  lotId          String
+  documentType   String   // INVOICE, PACKING_LIST, COO, PHYTOSANITARY, QUALITY_CERT, BILL_OF_LADING, CONTRACT
+  documentNumber String
+  issuer         String
+  issueDate      DateTime
+  fileUrl        String?
+  fileHash       String   // SHA-256 document checksum
+  isVerified     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  lot            Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model QrCode {
+  id                String   @id @default(uuid())
+  qrCode            String   @unique // EXP-2026-000001 or CT-2026-000001
+  qrType            String   // EXPORT_B2B, CONSUMER_B2C
+  lotId             String
+  publicTraceUrl    String
+  svgData           String?
+  publishedByUserId String
+  isPublished       Boolean  @default(true)
+  publishedAt       DateTime @default(now())
+
+  lot               Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model CciIndicator {
+  id           String   @id @default(uuid())
+  code         String   @unique // CCI_FARM_COMPOST, CCI_PROC_PULP_VALORIZATION
+  pillar       String   // FARMER, PROCESSOR
+  name         String
+  description  String?
+  weight       Float    // Weight e.g. 0.25 (25%)
+  benchmarkMin Float    @default(0.0)
+  benchmarkMax Float    @default(100.0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CciScore {
+  id                   String   @id @default(uuid())
+  lotId                String
+  totalScore           Float    // 0 - 100
+  category             String   // Very Low, Low, Moderate, High, Very High
+  farmerPillarScore    Float
+  processorPillarScore Float
+  breakdownJson        String   // JSON breakdown per indicator
+  calculatedAt         DateTime @default(now())
+
+  lot                  Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model CsdiIndicator {
+  id           String   @id @default(uuid())
+  code         String   @unique // CSDI_ENV_WATER, CSDI_ECON_FARMER_VALUE, CSDI_SOC_INCLUSION
+  pillar       String   // ENVIRONMENTAL, ECONOMIC, SOCIAL
+  name         String
+  description  String?
+  weight       Float    // Weight e.g. 0.4 (40%)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CsdiScore {
+  id                 String   @id @default(uuid())
+  lotId              String
+  totalScore         Float    // 0 - 100
+  category           String   // Standard, Silver, Gold, Platinum Sustainable
+  environmentalScore Float
+  economicScore      Float
+  socialScore        Float
+  breakdownJson      String   // JSON breakdown per pillar
+  calculatedAt       DateTime @default(now())
+
+  lot                Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model LotEvent {
+  id                String   @id @default(uuid())
+  lotId             String
+  eventType         String   // LOT_CREATED, HARVEST_RECORDED, BRIX_VERIFIED, PROCESSING_STARTED, etc.
+  actorUserId       String
+  organizationId    String
+  payloadJson       String
+  previousEventHash String?
+  eventHash         String   @unique
+  timestamp         DateTime @default(now())
+
+  lot               Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model Verification {
+  id              String    @id @default(uuid())
+  lotId           String
+  stage           String    // FARM, PROCESSING, WAREHOUSE_QA, ROASTERY
+  verifierUserId  String
+  status          String    // APPROVED, REJECTED, REVISION_REQUESTED
+  brix            Float?    // Test value if applicable
+  bastNumber      String?   // BAST handover doc number
+  bastDocumentUrl String?
+  remarks         String?
+  signatureHash   String?   // Cryptographic signature of verifier
+  verifiedAt      DateTime  @default(now())
+
+  lot             Lot       @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  verifierUser    User      @relation(fields: [verifierUserId], references: [id], onDelete: Restrict)
+}
+
+model AuditLog {
+  id               String   @id @default(uuid())
+  eventId          String?
+  userId           String
+  roleCode         String?
+  organizationId   String?
+  action           String   // CREATE, UPDATE, VERIFY, REJECT, PUBLISH_QR
+  entityType       String   // Lot, Verification, Organization, User, ProcessingBatch, WarehouseAllocation
+  entityId         String
+  previousValueJson String?
+  newValueJson     String?
+  eventHash        String?
+  timestamp        DateTime @default(now())
+
+  user             User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization     Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+}
+
+model BlockchainTransaction {
+  id                String   @id @default(uuid())
+  blockNumber       Int
+  txHash            String   @unique
+  previousBlockHash String
+  eventHash         String
+  lotId             String
+  payloadHash       String
+  status            String   @default("CONFIRMED")
+  timestamp         DateTime @default(now())
+
+  lot               Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+}
+
+model Contract {
+  id             String       @id @default(uuid())
+  contractNumber String       @unique
+  organizationId String
+  title          String
+  terms          String?
+  startDate      DateTime
+  endDate        DateTime
+  status         String       @default("ACTIVE")
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RoastBatch {
+  id                    String            @id @default(uuid())
+  roastCode             String            @unique // RB-2026-0001
+  inputLotId            String
+  outputLotId           String?
+  machineName           String            @default("Probat UG22")
+  roastLevel            String            // LIGHT, MEDIUM_LIGHT, MEDIUM, MEDIUM_DARK, DARK
+  greenWeightKg         Float
+  roastedWeightKg       Float
+  weightLossPercent     Float             // typically 12% - 18%
+  chargeTempC           Float             // e.g. 200°C
+  firstCrackTimeMin     Float?            // e.g. 9.25 min
+  firstCrackTempC       Float?            // e.g. 196°C
+  dropTempC             Float             // e.g. 212°C
+  totalRoastDurationMin Float             // e.g. 11.5 min
+  agtronScore           Float?            // e.g. 65 (Medium)
+  status                String            @default("ROASTED") // ROASTED, VERIFIED
+  roasterUserId         String
+  organizationId        String
+  notes                 String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  inputLot              Lot               @relation("RoastInputLot", fields: [inputLotId], references: [id], onDelete: Restrict)
+  outputLot             Lot?              @relation("RoastOutputLot", fields: [outputLotId], references: [id], onDelete: SetNull)
+  roasterUser           User              @relation(fields: [roasterUserId], references: [id], onDelete: Restrict)
+  organization          Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  packagingBatches      PackagingBatch[]
+}
+
+model PackagingBatch {
+  id                    String            @id @default(uuid())
+  packagingCode         String            @unique // PKG-2026-0001
+  roastBatchId          String
+  inputLotId           String            // Roasted Bean Lot
+  outputLotId          String?           // Packaged Retail Lot
+  packageSizeGrams      Int               // 100, 200, 250, 500, 1000
+  packageCount          Int
+  totalWeightKg         Float
+  packagingType         String            @default("ONE_WAY_VALVE_FOIL") // ONE_WAY_VALVE_FOIL, ECO_BIODEGRADABLE, TIN_CANISTER
+  packedDate            DateTime          @default(now())
+  bestBeforeDate        DateTime
+  status                String            @default("RECORDED") // RECORDED, VERIFIED, PUBLISHED
+  packerUserId          String
+  notes                 String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  roastBatch            RoastBatch        @relation(fields: [roastBatchId], references: [id], onDelete: Cascade)
+  inputLot              Lot               @relation("PackagingInputLot", fields: [inputLotId], references: [id], onDelete: Restrict)
+  outputLot             Lot?              @relation("PackagingOutputLot", fields: [outputLotId], references: [id], onDelete: SetNull)
+  packerUser            User              @relation(fields: [packerUserId], references: [id], onDelete: Restrict)
+}
+

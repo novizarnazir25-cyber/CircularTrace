@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CIRCULARTRACE | Blockchain-Based Coffee Traceability & Circular Economy Platform</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Leaflet Map CSS & JS (OpenStreetMap) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Chart.js (Cupping Radar & Score Gauges) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- QRCode.js (Dynamic QR Generator) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Custom Design System Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-[#fcfbfa] text-[#1c1917] antialiased">
+  <!-- TOP APP HEADER / NAVBAR -->
+  <div id="app-header"></div>
+
+  <!-- MAIN CONTAINER (ROUTED PAGES: LANDING, DASHBOARD, DPP) -->
+  <main id="app-main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+    <!-- Rendered dynamically by ApplicationRouter -->
+  </main>
+
+  <!-- GLOBAL FOOTER -->
+  <footer class="border-t border-[#e5e0d8] bg-white mt-20 py-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#78716c]">
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 rounded-lg bg-[#2c1810] text-[#10b981] flex items-center justify-center font-bold">
+          &check;
+        </div>
+        <span class="font-bold text-[#2c1810]">CIRCULARTRACE</span> &bull; <span>Blockchain Coffee Traceability & Circular DPP</span>
+      </div>
+      <div class="flex items-center gap-6">
+        <span>Sistem Silsilah Lot Terpadu</span>
+        <span>Material Balance Engine</span>
+        <span>Decoupled CCI & CSDI (Riset)</span>
+        <span>EUDR Geo-Reference Ready</span>
+      </div>
+      <div>
+        &copy; 2026 CircularTrace Platform &bull; Simple Outside, Powerful Inside
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODULAR JAVASCRIPT ARCHITECTURE -->
+  <!-- 1. Calculation & Trust Engines (Decoupled) -->
+  <script src="js/engines/blockchain-ledger.js"></script>
+  <script src="js/engines/mass-balance.js"></script>
+  <script src="js/engines/cci-engine.js"></script>
+  <script src="js/engines/csdi-engine.js"></script>
+  <script src="js/engines/calculation-engine.js"></script>
+
+  <!-- 2. Persistence & Reactive Store -->
+  <script src="js/store/seed-data.js"></script>
+  <script src="js/store/database.js"></script>
+
+  <!-- 3. UI Components & Stakeholder Modules -->
+  <script src="js/components/landing-page.js"></script>
+  <script src="js/components/auth-modal.js"></script>
+  <script src="js/components/farmer-module.js"></script>
+  <script src="js/components/processor-module.js"></script>
+  <script src="js/components/warehouse-module.js"></script>
+  <script src="js/components/roastery-module.js"></script>
+  <script src="js/components/verifier-module.js"></script>
+  <script src="js/components/admin-module.js"></script>
+  <script src="js/components/consumer-dpp.js"></script>
+  <script src="js/components/green-bean-dpp.js"></script>
+  <script src="js/components/qr-modal.js"></script>
+
+  <!-- 4. Master Coordinator & Router -->
+  <script src="js/app.js"></script>
+</body>
+</html>
