@@ -81,7 +81,7 @@ class ApplicationRouter {
       }
       if (hash.startsWith('export/') || hash.startsWith('greenbean/')) {
         const lot = decodeURIComponent(hash.split('/')[1] || 'CT-GB-0001-SP');
-        this.navigate('green-bean-dpp', { lotId: lot }, false);
+        this.navigate('consumer-dpp', { lotId: lot, isExport: true }, false);
         return;
       }
       if (hash === 'dashboard') {
@@ -106,7 +106,11 @@ class ApplicationRouter {
     if (updateHistory) {
       if (viewName === 'consumer-dpp') {
         const lot = params.lotId || 'CT-PK-2026-000001';
-        window.location.hash = `trace/${encodeURIComponent(lot)}`;
+        if (params.isCup || lot.startsWith('CT-CUP')) {
+          window.location.hash = `cup/${encodeURIComponent(lot)}`;
+        } else {
+          window.location.hash = `trace/${encodeURIComponent(lot)}`;
+        }
       } else if (viewName === 'green-bean-dpp' || viewName === 'export-dpp') {
         const lot = params.lotId || 'CT-GB-0001-SP';
         window.location.hash = `export/${encodeURIComponent(lot)}`;

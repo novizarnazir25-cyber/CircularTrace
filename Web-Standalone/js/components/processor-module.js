@@ -1,10 +1,10 @@
-﻿/**
+/**
  * CIRCULARTRACE - Tier 2: Pengolah Kopi (Processor Module)
  * Sourcing Cherry via B2B Marketplace, Post-Harvest Processing, and Green Bean Barcode Generation
  */
 
 window.ProcessorModule = {
-  activeTab: 'marketplace', // 'marketplace' | 'process' | 'inventory'
+  activeTab: 'inventory', // 'inventory' | 'marketplace' | 'process'
 
   render(container) {
     const db = window.CircularTraceDB;
@@ -281,10 +281,14 @@ window.ProcessorModule = {
                   <td class="py-3.5 px-4">
                     <span class="badge-status badge-verified">TERSEDIA UNTUK ROASTERY</span>
                   </td>
-                  <td class="py-3.5 px-4 text-right">
+                  <td class="py-3.5 px-4 text-right space-x-1.5">
                     <button data-gb-qr="${lot.lotNumber}" class="px-3 py-1.5 bg-[#2c1810] hover:bg-[#1a0f0a] text-white font-bold text-[11px] rounded-lg transition inline-flex items-center gap-1.5 shadow-sm">
                       <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
                       <span>Barcode GB</span>
+                    </button>
+                    <button onclick="window.AppRouter.navigate('consumer-dpp', { lotId: '${lot.lotNumber}' })" class="px-3 py-1.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-[11px] rounded-lg transition inline-flex items-center gap-1.5 shadow-sm">
+                      <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                      <span>Lihat Kartu Stage</span>
                     </button>
                   </td>
                 </tr>

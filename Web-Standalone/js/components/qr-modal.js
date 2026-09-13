@@ -134,13 +134,7 @@ window.QrModal = {
     document.getElementById('btn-close-qr-modal')?.addEventListener('click', () => this.close());
     document.getElementById('btn-simulate-scan')?.addEventListener('click', () => {
       this.close();
-      if (lotNumber.startsWith('CT-CUP')) {
-        window.AppRouter.navigate('consumer-dpp', { lotId: lotNumber, isCup: true });
-      } else if (isExport || lotNumber.startsWith('CT-GB')) {
-        window.AppRouter.navigate('green-bean-dpp', { lotId: lotNumber });
-      } else {
-        window.AppRouter.navigate('consumer-dpp', { lotId: lotNumber });
-      }
+      window.AppRouter.navigate('consumer-dpp', { lotId: lotNumber, isCup: lotNumber.startsWith('CT-CUP') });
     });
     document.getElementById('btn-print-qr')?.addEventListener('click', () => {
       window.print();

@@ -1,10 +1,10 @@
-﻿/**
+/**
  * CIRCULARTRACE - Tier 3: Roastery (Roasting & Packaging Module)
  * Sourcing Green Beans via B2B Marketplace, Precision Roasting Formulation, and Roasted Barcode Generation
  */
 
 window.RoasteryModule = {
-  activeTab: 'marketplace', // 'marketplace' | 'roast' | 'inventory'
+  activeTab: 'inventory', // 'inventory' | 'marketplace' | 'roast'
 
   render(container) {
     const db = window.CircularTraceDB;
@@ -289,10 +289,14 @@ window.RoasteryModule = {
                   <td class="py-3.5 px-4">
                     <span class="badge-status badge-verified">TERSEDIA UNTUK KAFE</span>
                   </td>
-                  <td class="py-3.5 px-4 text-right">
+                  <td class="py-3.5 px-4 text-right space-x-1.5">
                     <button data-rb-qr="${lot.lotNumber}" class="px-3 py-1.5 bg-[#2c1810] hover:bg-[#1a0f0a] text-white font-bold text-[11px] rounded-lg transition inline-flex items-center gap-1.5 shadow-sm">
                       <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
                       <span>Barcode Pack</span>
+                    </button>
+                    <button onclick="window.AppRouter.navigate('consumer-dpp', { lotId: '${lot.lotNumber}' })" class="px-3 py-1.5 bg-[#db2777] hover:bg-[#be185d] text-white font-bold text-[11px] rounded-lg transition inline-flex items-center gap-1.5 shadow-sm">
+                      <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                      <span>Lihat Kartu Stage</span>
                     </button>
                   </td>
                 </tr>
