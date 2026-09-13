@@ -10,3 +10,14 @@ __pycache__/
 */.env
 .DS_Store
 Thumbs.db
+
+# Database & SQLite files
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-journal
+prisma/*.db
+prisma/*.db-journal
+
+# Duplicate / Dev Workspaces
+CircularTrace-Dev/
