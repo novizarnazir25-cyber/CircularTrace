@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Program Pop Up Hallo 👋</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+      color: #2d3748;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient background shapes */
+    .bg-circle {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+      z-index: 0;
+      opacity: 0.5;
+      animation: float 8s ease-in-out infinite alternate;
+    }
+
+    .bg-circle-1 {
+      width: 280px;
+      height: 280px;
+      background: #ffecd2;
+      top: 10%;
+      left: 15%;
+    }
+
+    .bg-circle-2 {
+      width: 320px;
+      height: 320px;
+      background: #fcb69f;
+      bottom: 15%;
+      right: 15%;
+      animation-delay: -4s;
+    }
+
+    @keyframes float {
+      0% { transform: translateY(0) scale(1); }
+      100% { transform: translateY(-30px) scale(1.08); }
+    }
+
+    /* Main Container Card */
+    .main-card {
+      position: relative;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 28px;
+      padding: 40px 32px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+      transition: transform 0.2s ease;
+    }
+
+    .badge-branch {
+      display: inline-block;
+      padding: 6px 14px;
+      background: #ffedd5;
+      color: #c2410c;
+      font-weight: 700;
+      font-size: 12px;
+      border-radius: 9999px;
+      margin-bottom: 16px;
+      letter-spacing: 0.5px;
+      border: 1px solid #fed7aa;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      color: #1a202c;
+      margin-bottom: 10px;
+    }
+
+    p.subtitle {
+      font-size: 14px;
+      color: #718096;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+
+    .input-group {
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #4a5568;
+      margin-bottom: 6px;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 14px;
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s ease;
+      background: #f8fafc;
+    }
+
+    .input-group input:focus {
+      border-color: #f97316;
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+    }
+
+    /* Primary Action Button */
+    .btn-hallo {
+      width: 100%;
+      padding: 16px 24px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(234, 88, 12, 0.3);
+      transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-hallo:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 26px rgba(234, 88, 12, 0.4);
+    }
+
+    .btn-hallo:active {
+      transform: translateY(1px);
+    }
+
+    .stats {
+      margin-top: 24px;
+      font-size: 12px;
+      color: #a0aec0;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .stats span strong {
+      color: #4a5568;
+    }
+
+    /* Modal Backdrop */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Modal Window */
+    .modal-window {
+      background: #ffffff;
+      border-radius: 32px;
+      padding: 36px 30px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      transform: scale(0.85) translateY(20px);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .modal-overlay.active .modal-window {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-header-decor {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: linear-gradient(90deg, #f97316, #ec4899, #8b5cf6);
+    }
+
+    .wave-icon {
+      font-size: 56px;
+      display: inline-block;
+      animation: wave 1.5s infinite;
+      transform-origin: 70% 70%;
+      margin-bottom: 12px;
+    }
+
+    @keyframes wave {
+      0% { transform: rotate(0deg); }
+      10% { transform: rotate(16deg); }
+      20% { transform: rotate(-8deg); }
+      30% { transform: rotate(14deg); }
+      40% { transform: rotate(-4deg); }
+      50% { transform: rotate(10deg); }
+      60% { transform: rotate(0deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .modal-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: #1a202c;
+      margin-bottom: 10px;
+    }
+
+    .modal-desc {
+      font-size: 14px;
+      color: #4a5568;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .modal-highlight {
+      background: #fff7ed;
+      border: 1px dashed #fdba74;
+      border-radius: 16px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #c2410c;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-close {
+      padding: 14px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      background: #1a202c;
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-close:hover {
+      background: #2d3748;
+    }
+
+    .btn-chime {
+      padding: 12px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #f8fafc;
+      color: #4a5568;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-chime:hover {
+      background: #edf2f7;
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1050;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background decorative blurs -->
+  <div class="bg-circle bg-circle-1"></div>
+  <div class="bg-circle bg-circle-2"></div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Main Card -->
+  <div class="main-card">
+    <span class="badge-branch">🌿 BRANCH: POP UP HALLO</span>
+    <h1>Program Pop Up Hallo 👋</h1>
+    <p class="subtitle">
+      Selamat datang! Tekan tombol di bawah untuk memunculkan sapaan pop up interaktif dengan animasi dan efek suara.
+    </p>
+
+    <div class="input-group">
+      <label for="input-name">Siapa nama kamu? (Opsional)</label>
+      <input type="text" id="input-name" placeholder="Ketik nama kamu di sini..." value="Sahabat Kopi">
+    </div>
+
+    <button id="btn-trigger" class="btn-hallo">
+      <span>👋 Munculkan Pop Up Hallo</span>
+    </button>
+
+    <div class="stats">
+      <span>Pop Up dibuka: <strong id="counter">0</strong> kali</span>
+      <span>&bull;</span>
+      <span>Branch: <strong>pop-up-hallo</strong></span>
+    </div>
+  </div>
+
+  <!-- POP UP MODAL -->
+  <div id="modal" class="modal-overlay">
+    <div class="modal-window">
+      <div class="modal-header-decor"></div>
+      <div class="wave-icon">👋</div>
+      <h2 id="modal-heading" class="modal-title">Hallo!</h2>
+      <p id="modal-text" class="modal-desc">
+        Halo sahabat! Senang sekali kamu berkunjung ke branch <strong>pop up hallo</strong>. Semoga harimu menyenangkan dan penuh semangat!
+      </p>
+
+      <div class="modal-highlight">
+        ✨ "Setiap sapaan hangat membuka pintu untuk kolaborasi yang luar biasa!" ✨
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-sound" class="btn-chime">🔔 Bunyikan Sapaan Hallo</button>
+        <button id="btn-close" class="btn-close">Hallo Juga! 👋 (Tutup)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let popupCount = 0;
+    const modal = document.getElementById('modal');
+    const btnTrigger = document.getElementById('btn-trigger');
+    const btnClose = document.getElementById('btn-close');
+    const btnSound = document.getElementById('btn-sound');
+    const inputName = document.getElementById('input-name');
+    const modalHeading = document.getElementById('modal-heading');
+    const modalText = document.getElementById('modal-text');
+    const counterEl = document.getElementById('counter');
+
+    // Web Audio Chime Sound (Zero external audio file needed)
+    function playChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6 arpeggio
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.08);
+          
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.08 + 0.4);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(ctx.currentTime + idx * 0.08);
+          osc.stop(ctx.currentTime + idx * 0.08 + 0.45);
+        });
+      } catch (e) {
+        // Audio error silent fallback
+      }
+    }
+
+    // Mini Confetti particle effect
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const particles = [];
+      const colors = ['#f97316', '#ea580c', '#ec4899', '#8b5cf6', '#10b981', '#3b82f6'];
+
+      for (let i = 0; i < 45; i++) {
+        particles.push({
+          x: canvas.width / 2 + (Math.random() - 0.5) * 80,
+          y: canvas.height / 2 + (Math.random() - 0.5) * 40,
+          vx: (Math.random() - 0.5) * 12,
+          vy: (Math.random() - 1) * 12 - 4,
+          size: Math.random() * 8 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * 360,
+          rotSpeed: (Math.random() - 0.5) * 10,
+          opacity: 1
+        });
+      }
+
+      function update() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.35; // gravity
+          p.rotation += p.rotSpeed;
+          p.opacity -= 0.012;
+
+          if (p.opacity > 0) {
+            alive = true;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rotation * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = Math.max(0, p.opacity);
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+            ctx.restore();
+          }
+        });
+
+        if (alive) {
+          requestAnimationFrame(update);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      update();
+    }
+
+    function openPopUp() {
+      const name = (inputName.value || '').trim() || 'Sahabat';
+      modalHeading.textContent = `Hallo, ${name}! 👋`;
+      modalText.innerHTML = `Selamat datang <strong>${name}</strong> di branch <strong>pop up hallo</strong>. Semoga harimu menyenangkan dan pekerjaanmu sukses selalu!`;
+
+      popupCount++;
+      counterEl.textContent = popupCount;
+
+      modal.classList.add('active');
+      playChime();
+      launchConfetti();
+    }
+
+    function closePopUp() {
+      modal.classList.remove('active');
+    }
+
+    btnTrigger.addEventListener('click', openPopUp);
+    btnClose.addEventListener('click', closePopUp);
+    btnSound.addEventListener('click', () => {
+      playChime();
+      launchConfetti();
+    });
+
+    // Close on backdrop click
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closePopUp();
+    });
+
+    // Close on Escape key
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('active')) {
+        closePopUp();
+      }
+    });
+
+    // Automatically trigger pop up on load after slight delay
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        openPopUp();
+      }, 500);
+    });
+  </script>
+</body>
+</html>
