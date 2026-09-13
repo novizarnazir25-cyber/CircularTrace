@@ -1,4 +1,4 @@
-﻿/**
+/**
  * CIRCULARTRACE - Tier 4: Pemilik Kafe & Barista (Cafe Module)
  * Sourcing Roasted Beans, Brew Menu Formulation, and Cup QR Sticker Generation
  */
@@ -280,9 +280,12 @@ window.CafeModule = {
                 </div>
 
                 <!-- QR CODE CANVAS / IMAGE -->
-                <div class="flex items-center justify-center py-2">
+                <div class="flex flex-col items-center justify-center py-2">
                   <div id="qrcode-cup-${batch.cupCode}" class="p-2 bg-white rounded-xl border border-[#e5e0d8] shadow-inner flex items-center justify-center">
                     <!-- QRCode injected here -->
+                  </div>
+                  <div class="text-[7.5px] font-mono text-[#78716c] text-center mt-1 break-all max-w-[200px]">
+                    ${batch.publicTraceUrl || (window.CircularTraceDB ? window.CircularTraceDB.generateQrUrl(batch.cupCode, 'CUP') : `http://192.168.14.78:3000/#cup/${batch.cupCode}`)}
                   </div>
                 </div>
 
@@ -377,10 +380,14 @@ window.CafeModule = {
       const db = window.CircularTraceDB;
       (db.data.cupBatches || []).forEach(b => {
         const qrEl = document.getElementById(`qrcode-cup-${b.cupCode}`);
-        if (qrEl && !qrEl.hasChildNodes()) {
+        if (qrEl) {
+          qrEl.innerHTML = '';
+          const targetUrl = (b.publicTraceUrl && !b.publicTraceUrl.includes('circulartrace.id'))
+            ? b.publicTraceUrl
+            : (db ? db.generateQrUrl(b.cupCode, 'CUP') : `http://192.168.14.78:3000/#cup/${b.cupCode}`);
           if (window.QRCode) {
             new window.QRCode(qrEl, {
-              text: b.publicTraceUrl || `https://circulartrace.id/trace/${b.cupCode}`,
+              text: targetUrl,
               width: 90,
               height: 90,
               colorDark: "#1a0f0a",

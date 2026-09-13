@@ -40,7 +40,7 @@ window.GreenBeanDPPComponent = {
       screenSize: "Screen 16-18"
     };
 
-    const publicExportUrl = `https://circulartrace.id/export/${targetLot.lotNumber}`;
+    const publicExportUrl = db.generateQrUrl(targetLot.lotNumber, 'EXPORT');
 
     container.innerHTML = `
       <div class="space-y-10 pb-20 max-w-5xl mx-auto">

@@ -34,7 +34,7 @@ window.ConsumerDPPComponent = {
     }
 
     const isExportMode = targetLot.lotType === 'SPECIALTY_GREEN_BEAN';
-    const publicTraceUrl = `https://circulartrace.id/trace/${targetLot.lotNumber}`;
+    const publicTraceUrl = db.generateQrUrl(targetLot.lotNumber, 'CONSUMER');
 
     container.innerHTML = `
       <div class="space-y-10 pb-20 max-w-5xl mx-auto">

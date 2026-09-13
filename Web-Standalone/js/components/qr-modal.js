@@ -1,4 +1,4 @@
-﻿/**
+/**
  * CIRCULARTRACE - Dynamic QR Passport Modal Component
  * Renders Export B2B QR or Consumer B2C QR with instant simulation & download
  */
@@ -24,9 +24,10 @@ window.QrModal = {
   renderModal(modal, lotNumber, type) {
     const isExport = type === 'EXPORT';
     const title = isExport ? 'Export Traceability QR (B2B)' : 'Consumer Traceability QR (B2C)';
-    const publicUrl = isExport 
-      ? `https://circulartrace.id/export/${lotNumber}` 
-      : `https://circulartrace.id/trace/${lotNumber}`;
+    const db = window.CircularTraceDB;
+    const publicUrl = db
+      ? db.generateQrUrl(lotNumber, isExport ? 'EXPORT' : (lotNumber.startsWith('CT-CUP') ? 'CUP' : 'CONSUMER'))
+      : `http://192.168.14.78:3000/#${isExport ? 'export' : (lotNumber.startsWith('CT-CUP') ? 'cup' : 'trace')}/${encodeURIComponent(lotNumber)}`;
 
     modal.innerHTML = `
       <div id="qr-print-area" class="bg-white rounded-3xl shadow-2xl max-w-sm w-full overflow-hidden border border-[#e5e0d8] modal-card text-center">
@@ -133,7 +134,13 @@ window.QrModal = {
     document.getElementById('btn-close-qr-modal')?.addEventListener('click', () => this.close());
     document.getElementById('btn-simulate-scan')?.addEventListener('click', () => {
       this.close();
-      window.AppRouter.navigate('consumer-dpp', { lotId: lotNumber });
+      if (lotNumber.startsWith('CT-CUP')) {
+        window.AppRouter.navigate('consumer-dpp', { lotId: lotNumber, isCup: true });
+      } else if (isExport || lotNumber.startsWith('CT-GB')) {
+        window.AppRouter.navigate('green-bean-dpp', { lotId: lotNumber });
+      } else {
+        window.AppRouter.navigate('consumer-dpp', { lotId: lotNumber });
+      }
     });
     document.getElementById('btn-print-qr')?.addEventListener('click', () => {
       window.print();

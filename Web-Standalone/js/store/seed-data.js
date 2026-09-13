@@ -635,7 +635,7 @@ window.CIRCULARTRACE_SEED = {
       "farmName": "Kebun Lereng Gunung Talang (1.450 mdpl)",
       "processorName": "Solok Bio-Process Wet Mill (Yellow Honey)",
       "roasterName": "Senja Roasting Lab Jakarta (Medium-Light)",
-      "publicTraceUrl": "https://circulartrace.id/trace/CT-CUP-2026-000001",
+      "publicTraceUrl": "http://192.168.14.78:3000/#cup/CT-CUP-2026-000001",
       "qrCodeData": "CT-CUP-2026-000001"
     }
   ],

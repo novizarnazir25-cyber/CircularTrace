@@ -37,6 +37,7 @@ class CircularTraceDatabase {
     } else {
       this.currentUser = this.data.users.find(u => u.role === 'PRINCIPAL_ADMIN') || this.data.users[0];
     }
+    this.migrateLegacyUrls();
   }
 
   resetToSeed() {
@@ -485,7 +486,7 @@ class CircularTraceDatabase {
 
     lot.exportQr = {
       qrCodeId: `QR-EXP-${Date.now()}`,
-      publicUrl: `https://circulartrace.id/export/${lot.lotNumber}`,
+      publicUrl: this.generateQrUrl(lot.lotNumber, 'EXPORT'),
       publishedAt: new Date().toISOString()
     };
 
@@ -617,7 +618,7 @@ class CircularTraceDatabase {
 
     lot.consumerQr = {
       qrCodeId: `QR-CNS-${Date.now()}`,
-      publicUrl: `https://circulartrace.id/trace/${lot.lotNumber}`,
+      publicUrl: this.generateQrUrl(lot.lotNumber, 'CONSUMER'),
       publishedAt: new Date().toISOString()
     };
 
@@ -677,18 +678,59 @@ class CircularTraceDatabase {
     return null;
   }
 
-  // --- QR Code Base URL Configuration ---
+  // --- QR Code Base URL Configuration & Migration ---
+  migrateLegacyUrls() {
+    let changed = false;
+    const baseUrl = this.getQrBaseUrl() || 'http://192.168.14.78:3000';
+    const cleanBase = baseUrl.replace(/\/$/, '');
+
+    if (this.data.cupBatches && Array.isArray(this.data.cupBatches)) {
+      this.data.cupBatches.forEach(b => {
+        if (!b.publicTraceUrl || b.publicTraceUrl.includes('circulartrace.id')) {
+          b.publicTraceUrl = `${cleanBase}/#cup/${encodeURIComponent(b.cupCode)}`;
+          changed = true;
+        }
+      });
+    }
+
+    if (this.data.lots && Array.isArray(this.data.lots)) {
+      this.data.lots.forEach(lot => {
+        if (lot.exportQr && lot.exportQr.publicUrl && lot.exportQr.publicUrl.includes('circulartrace.id')) {
+          lot.exportQr.publicUrl = `${cleanBase}/#export/${encodeURIComponent(lot.lotNumber)}`;
+          changed = true;
+        }
+        if (lot.consumerQr && lot.consumerQr.publicUrl && lot.consumerQr.publicUrl.includes('circulartrace.id')) {
+          lot.consumerQr.publicUrl = `${cleanBase}/#trace/${encodeURIComponent(lot.lotNumber)}`;
+          changed = true;
+        }
+      });
+    }
+
+    if (changed) {
+      this.save();
+    }
+  }
+
   getQrBaseUrl() {
     if (this.data.systemSettings && this.data.systemSettings.qrBaseUrl) {
       return this.data.systemSettings.qrBaseUrl;
     }
-    // Auto-detect current protocol and host if running on web server, or default to current origin
+    if (window.CircularTraceNetwork && window.CircularTraceNetwork.lanUrl) {
+      return window.CircularTraceNetwork.lanUrl;
+    }
+    // Auto-detect current protocol and host if running on web server
     if (window.location && window.location.origin && window.location.origin !== 'null' && window.location.protocol.startsWith('http')) {
+      const hostname = window.location.hostname;
+      // If accessed via localhost/127.0.0.1, use LAN IP so that mobile devices scanning the QR can open it
+      if (hostname === 'localhost' || hostname === '127.0.0.1') {
+        const port = window.location.port ? `:${window.location.port}` : '';
+        const lan = (window.CircularTraceNetwork && window.CircularTraceNetwork.lanIp) || '192.168.14.78';
+        return `http://${lan}${port}`;
+      }
       const path = window.location.pathname.replace(/\/index\.html$/i, '').replace(/\/$/, '');
       return `${window.location.origin}${path}`;
     }
-    // Return empty string if running directly as file:// so it can produce portable hash or relative paths
-    return '';
+    return 'http://192.168.14.78:3000';
   }
 
   setQrBaseUrl(newBaseUrl) {
@@ -696,24 +738,22 @@ class CircularTraceDatabase {
     this.data.systemSettings.qrBaseUrl = (newBaseUrl || '').trim();
     this.save();
     this.logAudit('UPDATE_QR_BASE_URL', 'SYSTEM', 'SETTINGS', null, { qrBaseUrl: this.data.systemSettings.qrBaseUrl });
+    this.migrateLegacyUrls();
     return this.data.systemSettings.qrBaseUrl;
   }
 
   generateQrUrl(lotNumber, type = 'CONSUMER') {
-    const baseUrl = this.getQrBaseUrl();
+    const baseUrl = this.getQrBaseUrl() || 'http://192.168.14.78:3000';
     const cleanLot = encodeURIComponent(lotNumber || '');
-    if (baseUrl) {
-      const cleanBase = baseUrl.replace(/\/$/, '');
-      if (type === 'EXPORT') {
-        return `${cleanBase}/index.html?view=green-bean-dpp&lotId=${cleanLot}`;
-      }
-      return `${cleanBase}/index.html?view=consumer-dpp&lotId=${cleanLot}`;
+    const cleanBase = baseUrl.replace(/\/$/, '');
+
+    if (type === 'EXPORT' || cleanLot.startsWith('CT-GB')) {
+      return `${cleanBase}/#export/${cleanLot}`;
     }
-    // Universal hash format readable by any browser / server
-    if (type === 'EXPORT') {
-      return `https://circulartrace.id/index.html#export/${cleanLot}`;
+    if (type === 'CUP' || cleanLot.startsWith('CT-CUP')) {
+      return `${cleanBase}/#cup/${cleanLot}`;
     }
-    return `https://circulartrace.id/index.html#trace/${cleanLot}`;
+    return `${cleanBase}/#trace/${cleanLot}`;
   }
 
   // ==========================================
@@ -1195,7 +1235,7 @@ class CircularTraceDatabase {
       processorName: greenBean?.processingData?.methodName || "Yellow Honey Process",
       roasterName: (roastedLot.roastingData?.roasterOperator || "Roaster") + " (" + (roastedLot.roastingData?.roastLevel || "Medium") + ")",
       cupNotes: cupNotes || "Diseduh segar dengan air suhu 92°C rasio 1:15.",
-      publicTraceUrl: "https://circulartrace.id/trace/" + cupCode,
+      publicTraceUrl: this.generateQrUrl(cupCode, 'CUP'),
       createdAt: new Date().toISOString()
     };
 

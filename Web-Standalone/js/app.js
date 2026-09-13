@@ -20,6 +20,23 @@ class ApplicationRouter {
       this.refreshCurrentView();
     });
 
+    // Detect LAN IP for Mobile QR scanning
+    fetch('/api/network-info')
+      .then(res => res.json())
+      .then(info => {
+        window.CircularTraceNetwork = info;
+        if (window.CircularTraceDB) {
+          window.CircularTraceDB.migrateLegacyUrls();
+        }
+      })
+      .catch(() => {
+        window.CircularTraceNetwork = {
+          lanIp: '192.168.14.78',
+          port: 3000,
+          lanUrl: 'http://192.168.14.78:3000'
+        };
+      });
+
     // Listen to browser forward/back buttons and hash changes
     window.addEventListener('hashchange', () => this.handleUrlRouting());
     window.addEventListener('popstate', () => this.handleUrlRouting());
@@ -29,12 +46,22 @@ class ApplicationRouter {
   }
 
   handleUrlRouting() {
-    // 1. Check query parameters (?view=consumer-dpp&lotId=...)
+    // 1. Check query parameters (?view=consumer-dpp&lotId=... or ?cup=...)
     const urlParams = new URLSearchParams(window.location.search);
     const queryView = urlParams.get('view');
     const queryLot = urlParams.get('lotId') || urlParams.get('lot');
+    const queryCup = urlParams.get('cup') || urlParams.get('cupId');
+
+    if (queryCup) {
+      this.navigate('consumer-dpp', { lotId: queryCup, isCup: true }, false);
+      return;
+    }
 
     if (queryView) {
+      if (queryView === 'cup' || (queryLot && queryLot.startsWith('CT-CUP'))) {
+        this.navigate('consumer-dpp', { lotId: queryLot || 'CT-CUP-2026-000001', isCup: true }, false);
+        return;
+      }
       this.navigate(queryView, { lotId: queryLot }, false);
       return;
     }
