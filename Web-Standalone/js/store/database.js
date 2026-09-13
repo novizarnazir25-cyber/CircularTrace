@@ -6,7 +6,7 @@
 
 class CircularTraceDatabase {
   constructor() {
-    this.storageKey = 'circularTrace_db_v2';
+    this.storageKey = 'circularTrace_db_v4';
     this.currentUser = null;
     this.subscribers = [];
     this.init();
@@ -42,6 +42,8 @@ class CircularTraceDatabase {
   resetToSeed() {
     this.data = JSON.parse(JSON.stringify(window.CIRCULARTRACE_SEED));
     this.data.auditLogs = this.data.auditLogs || [];
+    this.data.marketplaceListings = this.data.marketplaceListings || { cherry: [], greenBean: [], roasted: [] };
+    this.data.cupBatches = this.data.cupBatches || [];
     this.data.notifications = [
       { id: 'notif-1', title: 'Verifikasi Panen', message: 'Lot CT-ID-SUMBAR-2026-000001 berhasil diverifikasi dengan Brix 21.5 °Bx.', time: '2026-08-01T14:15:00Z', read: false },
       { id: 'notif-2', title: 'Valorisasi Limbah Disetujui', message: 'Batch pengolahan madu Solok 350 kg cascara disetujui auditor.', time: '2026-08-20T16:30:00Z', read: false },
@@ -713,6 +715,522 @@ class CircularTraceDatabase {
     }
     return `https://circulartrace.id/index.html#trace/${cleanLot}`;
   }
+
+  // ==========================================
+  // 4-TIER SUPPLY CHAIN & MARKETPLACE METHODS
+  // ==========================================
+
+  getFarmsByFarmer(farmerId) {
+    this.data.farms = this.data.farms || [];
+    if (!farmerId) return this.data.farms;
+    return this.data.farms.filter(f => f.farmerId === farmerId || !f.farmerId);
+  }
+
+  createFarm(farmData) {
+    const user = this.currentUser || this.data.users[0];
+    const newFarm = {
+      id: "frm-" + Date.now(),
+      farmCode: "FRM-" + Math.floor(1000 + Math.random() * 9000),
+      name: farmData.name || "Kebun Kopi Baru",
+      farmerId: user.id,
+      farmerName: user.fullName,
+      organizationId: user.organizationId || "org-01",
+      village: farmData.village || "Aie Dingin",
+      district: farmData.district || "Solok",
+      province: farmData.province || "Sumatera Barat",
+      country: "Indonesia",
+      farmAreaHa: parseFloat(farmData.farmAreaHa) || 1.5,
+      coffeeVariety: farmData.coffeeVariety || "Arabika Typica",
+      altitudeMasl: parseInt(farmData.altitudeMasl) || 1400,
+      plantingYear: parseInt(farmData.plantingYear) || 2018,
+      shadeSystem: farmData.shadeSystem || "Agroforestri Multi-strata",
+      certifications: ["Organic", "EUDR Verified"],
+      latitude: parseFloat(farmData.latitude) || -0.9823,
+      longitude: parseFloat(farmData.longitude) || 100.7231,
+      polygon: [
+        [-0.98150, 100.72180],
+        [-0.98120, 100.72450],
+        [-0.98320, 100.72520],
+        [-0.98380, 100.72240],
+        [-0.98150, 100.72180]
+      ]
+    };
+    this.data.farms = this.data.farms || [];
+    this.data.farms.push(newFarm);
+    this.save();
+    this.logAudit('CREATE_FARM', 'FARM', newFarm.id, null, newFarm);
+    return newFarm;
+  }
+
+  createCherryHarvestAndList({ farmId, variety, cherryWeight, ripenessPct, brixValue, harvestMethod, notes, pricePerKg }) {
+    const user = this.currentUser || this.data.users[0];
+    const farm = (this.data.farms || []).find(f => f.id === farmId) || this.data.farms[0];
+    const counter = (this.data.lots || []).filter(l => l.lotType === 'CHERRY').length + 1;
+    const padded = String(counter).padStart(6, '0');
+    const lotNumber = "CT-CH-2026-" + padded;
+
+    const brix = parseFloat(brixValue) || 21.5;
+    const weight = parseFloat(cherryWeight) || 500;
+    const price = parseFloat(pricePerKg) || 15000;
+
+    const newLot = {
+      id: "lot-ch-" + Date.now(),
+      lotNumber,
+      lotType: "CHERRY",
+      productName: "Ceri Kopi Arabika Petik Merah - " + (farm ? farm.name : "Kebun Rakyat"),
+      weightKg: weight,
+      status: "VERIFIED",
+      currentStage: "FARM",
+      organizationId: farm ? farm.organizationId : "org-01",
+      createdById: user.id,
+      createdAt: new Date().toISOString(),
+      harvestData: {
+        farmId: farm ? farm.id : "frm-01",
+        farmName: farm ? farm.name : "Kebun Kopi",
+        farmerName: user.fullName,
+        village: farm ? farm.village + ", " + farm.district : "Solok",
+        altitudeMasl: farm ? farm.altitudeMasl : 1400,
+        harvestDate: new Date().toISOString().split('T')[0],
+        variety: variety || (farm ? farm.coffeeVariety : "Arabika Typica"),
+        cherryWeight: weight,
+        ripenessPct: parseFloat(ripenessPct) || 95,
+        brixValue: brix,
+        harvestMethod: harvestMethod || "Petik Merah Selektif 100%",
+        photoUrl: "",
+        notes: notes || "Tercatat dan otomatis terverifikasi via Handover B2B"
+      },
+      isMarketplaceAvailable: true,
+      marketplacePricePerKg: price
+    };
+
+    this.data.lots = this.data.lots || [];
+    this.data.lots.unshift(newLot);
+
+    // Add to marketplace
+    this.data.marketplaceListings = this.data.marketplaceListings || { cherry: [], greenBean: [], roasted: [] };
+    this.data.marketplaceListings.cherry = this.data.marketplaceListings.cherry || [];
+    this.data.marketplaceListings.cherry.unshift({
+      id: "mkt-ch-" + Date.now(),
+      lotId: newLot.id,
+      lotNumber: newLot.lotNumber,
+      title: newLot.productName,
+      farmerName: user.fullName,
+      farmName: (farm ? farm.name : "Kebun") + " (" + (farm ? farm.altitudeMasl : 1400) + " mdpl)",
+      variety: newLot.harvestData.variety,
+      availableWeightKg: weight,
+      pricePerKg: price,
+      brix: brix,
+      status: "AVAILABLE",
+      createdAt: new Date().toISOString().split('T')[0]
+    });
+
+    if (window.BlockchainLedger) {
+      window.BlockchainLedger.recordEvent({
+        eventType: 'LOT_CREATED',
+        lotId: newLot.lotNumber,
+        actorId: user.id,
+        actorRole: 'FARMER',
+        payload: {
+          lotNumber: newLot.lotNumber,
+          weightKg: weight,
+          farm: farm ? farm.name : "Kebun",
+          variety: newLot.harvestData.variety,
+          brix: brix
+        },
+        remarks: 'Panen ceri dicatat dan ditawarkan ke Cherry Marketplace'
+      });
+    }
+
+    this.save();
+    this.logAudit('CREATE_CHERRY_LOT', 'LOT', newLot.id, null, newLot);
+    return newLot;
+  }
+
+  buyCherryLot(listingId) {
+    const user = this.currentUser || this.data.users.find(u => u.role === 'PROCESSOR');
+    this.data.marketplaceListings = this.data.marketplaceListings || { cherry: [], greenBean: [], roasted: [] };
+    const listing = (this.data.marketplaceListings.cherry || []).find(l => l.id === listingId);
+    if (!listing) return { success: false, message: 'Listing ceri tidak ditemukan' };
+    if (listing.status !== 'AVAILABLE') return { success: false, message: 'Listing ceri sudah dibeli' };
+
+    listing.status = 'PURCHASED';
+    listing.buyerId = user.id;
+    listing.buyerName = user.fullName;
+    listing.purchasedAt = new Date().toISOString();
+
+    const lot = this.getLotById(listing.lotId);
+    if (lot) {
+      lot.processorOwnerId = user.id;
+      lot.processorOrganizationId = user.organizationId;
+      lot.status = 'VERIFIED';
+    }
+
+    if (window.BlockchainLedger && lot) {
+      window.BlockchainLedger.recordEvent({
+        eventType: 'CHERRY_PURCHASED_BY_PROCESSOR',
+        lotId: lot.lotNumber,
+        actorId: user.id,
+        actorRole: 'PROCESSOR',
+        payload: {
+          lotNumber: lot.lotNumber,
+          boughtBy: user.fullName,
+          weightKg: listing.availableWeightKg,
+          pricePerKg: listing.pricePerKg
+        },
+        remarks: 'Lot ceri dibeli oleh Pengolah Kopi via B2B Marketplace'
+      });
+    }
+
+    this.save();
+    this.logAudit('BUY_CHERRY_LOT', 'MARKETPLACE', listing.id, null, listing);
+    return { success: true, listing, lot };
+  }
+
+  processGreenBeanFromCherry({ inputCherryLotId, method, methodName, greenBeanWeightKg, fermentationHours, fermentationTempC, dryingMethod, dryingDays, moisturePct, screenSize, defectCount, wasteValorizationNotes, pricePerKg }) {
+    const user = this.currentUser || this.data.users.find(u => u.role === 'PROCESSOR');
+    const inputLot = this.getLotById(inputCherryLotId);
+    if (!inputLot) return { success: false, message: 'Lot ceri tidak ditemukan' };
+
+    const counter = (this.data.lots || []).filter(l => l.lotType === 'GREEN_BEAN').length + 1;
+    const padded = String(counter).padStart(6, '0');
+    const lotNumber = "CT-GB-2026-" + padded;
+
+    const cherryInputKg = inputLot.weightKg || 1000;
+    const gbWeight = parseFloat(greenBeanWeightKg) || (cherryInputKg * 0.185);
+    const yieldPct = parseFloat(((gbWeight / cherryInputKg) * 100).toFixed(1));
+    const price = parseFloat(pricePerKg) || 140000;
+
+    const newGbLot = {
+      id: "lot-gb-" + Date.now(),
+      lotNumber,
+      parentLotId: inputLot.id,
+      lotType: "GREEN_BEAN",
+      productName: "Green Bean Arabika " + (methodName || method) + " - " + (inputLot.harvestData?.farmName || "Kebun Petani"),
+      weightKg: gbWeight,
+      status: "VERIFIED",
+      currentStage: "PROCESSING",
+      organizationId: user.organizationId || "org-02",
+      createdById: user.id,
+      createdAt: new Date().toISOString(),
+      processingData: {
+        batchNumber: "CT-PR-2026-" + padded,
+        method: method || "HONEY",
+        methodName: methodName || (method + " Process"),
+        startDate: new Date(Date.now() - 14*86400000).toISOString().split('T')[0],
+        endDate: new Date().toISOString().split('T')[0],
+        inputCherryWeight: cherryInputKg,
+        outputGreenBeanWeight: gbWeight,
+        yieldPct: yieldPct,
+        fermentationHours: parseFloat(fermentationHours) || 48,
+        fermentationTempC: parseFloat(fermentationTempC) || 22.0,
+        dryingMethod: dryingMethod || "Solar Dome + Raised Beds",
+        dryingDays: parseInt(dryingDays) || 12,
+        finalMoisturePct: parseFloat(moisturePct) || 11.2,
+        screenSize: screenSize || "Screen 16-18 (Large)",
+        defectCount: parseInt(defectCount) || 2,
+        wasteValorizationNotes: wasteValorizationNotes || "Kulit kopi diolah jadi Cascara & kompos",
+        originFarmer: inputLot.harvestData?.farmerName || "Petani",
+        originFarm: inputLot.harvestData?.farmName || "Kebun Asal",
+        originAltitude: inputLot.harvestData?.altitudeMasl || 1400,
+        originVariety: inputLot.harvestData?.variety || "Arabika"
+      },
+      isMarketplaceAvailable: true,
+      marketplacePricePerKg: price
+    };
+
+    this.data.lots = this.data.lots || [];
+    this.data.lots.unshift(newGbLot);
+
+    // List to Green Bean Marketplace
+    this.data.marketplaceListings = this.data.marketplaceListings || { cherry: [], greenBean: [], roasted: [] };
+    this.data.marketplaceListings.greenBean = this.data.marketplaceListings.greenBean || [];
+    this.data.marketplaceListings.greenBean.unshift({
+      id: "mkt-gb-" + Date.now(),
+      lotId: newGbLot.id,
+      lotNumber: newGbLot.lotNumber,
+      title: newGbLot.productName,
+      processorName: user.fullName,
+      originFarm: (inputLot.harvestData?.farmerName || "Petani") + " (" + (inputLot.harvestData?.altitudeMasl || 1400) + " mdpl)",
+      variety: inputLot.harvestData?.variety || "Arabika",
+      processMethod: newGbLot.processingData.methodName,
+      moisturePct: newGbLot.processingData.finalMoisturePct,
+      screenSize: newGbLot.processingData.screenSize,
+      availableWeightKg: gbWeight,
+      pricePerKg: price,
+      status: "AVAILABLE",
+      createdAt: new Date().toISOString().split('T')[0]
+    });
+
+    if (window.BlockchainLedger) {
+      window.BlockchainLedger.recordEvent({
+        eventType: 'GREEN_BEAN_PROCESSED',
+        lotId: newGbLot.lotNumber,
+        actorId: user.id,
+        actorRole: 'PROCESSOR',
+        payload: {
+          lotNumber: newGbLot.lotNumber,
+          inputCherryLot: inputLot.lotNumber,
+          greenBeanWeightKg: gbWeight,
+          method: newGbLot.processingData.methodName,
+          moisturePct: newGbLot.processingData.finalMoisturePct
+        },
+        remarks: 'Proses pascapanen selesai dan Green Bean ditawarkan ke Marketplace Roastery'
+      });
+    }
+
+    this.save();
+    this.logAudit('PROCESS_GREEN_BEAN', 'LOT', newGbLot.id, null, newGbLot);
+    return { success: true, greenBeanLot: newGbLot };
+  }
+
+  buyGreenBeanLot(listingId) {
+    const user = this.currentUser || this.data.users.find(u => u.role === 'ROASTERY');
+    this.data.marketplaceListings = this.data.marketplaceListings || { cherry: [], greenBean: [], roasted: [] };
+    const listing = (this.data.marketplaceListings.greenBean || []).find(l => l.id === listingId);
+    if (!listing) return { success: false, message: 'Listing green bean tidak ditemukan' };
+    if (listing.status !== 'AVAILABLE') return { success: false, message: 'Listing green bean sudah dibeli' };
+
+    listing.status = 'PURCHASED';
+    listing.buyerId = user.id;
+    listing.buyerName = user.fullName;
+    listing.purchasedAt = new Date().toISOString();
+
+    const lot = this.getLotById(listing.lotId);
+    if (lot) {
+      lot.roasteryOwnerId = user.id;
+      lot.roasteryOrganizationId = user.organizationId;
+    }
+
+    if (window.BlockchainLedger && lot) {
+      window.BlockchainLedger.recordEvent({
+        eventType: 'GREEN_BEAN_PURCHASED_BY_ROASTER',
+        lotId: lot.lotNumber,
+        actorId: user.id,
+        actorRole: 'ROASTERY',
+        payload: {
+          lotNumber: lot.lotNumber,
+          boughtBy: user.fullName,
+          weightKg: listing.availableWeightKg,
+          pricePerKg: listing.pricePerKg
+        },
+        remarks: 'Lot Green Bean dibeli oleh Roaster via B2B Marketplace'
+      });
+    }
+
+    this.save();
+    this.logAudit('BUY_GREEN_BEAN_LOT', 'MARKETPLACE', listing.id, null, listing);
+    return { success: true, listing, lot };
+  }
+
+  createRoastBatchFromGreenBean({ inputGreenBeanLotId, roasterOperator, roastMachine, roastLevel, greenInputKg, roastedOutputKg, chargeTempC, dropTempC, firstCrackTimeMin, firstCrackTempC, totalRoastDurationMin, agtronScore, tastingNotes, bestBeforeDate, recommendedBrew, pricePerKg }) {
+    const user = this.currentUser || this.data.users.find(u => u.role === 'ROASTERY');
+    const inputLot = this.getLotById(inputGreenBeanLotId);
+    if (!inputLot) return { success: false, message: 'Lot Green Bean tidak ditemukan' };
+
+    const counter = (this.data.lots || []).filter(l => l.lotType === 'PACKAGED_PRODUCT').length + 1;
+    const padded = String(counter).padStart(6, '0');
+    const lotNumber = "CT-PK-2026-" + padded;
+
+    const inKg = parseFloat(greenInputKg) || 100;
+    const outKg = parseFloat(roastedOutputKg) || (inKg * 0.85);
+    const weightLossPct = parseFloat((((inKg - outKg) / inKg) * 100).toFixed(1));
+    const price = parseFloat(pricePerKg) || 280000;
+
+    const newRoastedLot = {
+      id: "lot-pkg-" + Date.now(),
+      lotNumber,
+      parentLotId: inputLot.id,
+      lotType: "PACKAGED_PRODUCT",
+      productName: "Roasted Bean " + (inputLot.productName || "Specialty Single Origin") + " - " + (roastLevel || "Medium Roast"),
+      weightKg: outKg,
+      status: "PUBLISHED",
+      currentStage: "ROASTERY",
+      organizationId: user.organizationId || "org-04",
+      createdById: user.id,
+      createdAt: new Date().toISOString(),
+      roastingData: {
+        roasterOperator: roasterOperator || user.fullName,
+        roastMachine: roastMachine || "Giesen W6A Lab",
+        roastBatchNumber: "RST-2026-" + padded,
+        roastDate: new Date().toISOString().split('T')[0],
+        greenInputKg: inKg,
+        roastedOutputKg: outKg,
+        weightLossPct: weightLossPct,
+        chargeTempC: parseFloat(chargeTempC) || 198,
+        dropTempC: parseFloat(dropTempC) || 209,
+        firstCrackTimeMin: parseFloat(firstCrackTimeMin) || 8.9,
+        firstCrackTempC: parseFloat(firstCrackTempC) || 196,
+        totalRoastDurationMin: parseFloat(totalRoastDurationMin) || 10.8,
+        agtronScore: parseFloat(agtronScore) || 68,
+        roastLevel: roastLevel || "Medium-Light",
+        tastingNotes: tastingNotes || "Citrus, Wild Honey, Caramel, Floral",
+        bestBeforeDate: bestBeforeDate || new Date(Date.now() + 365*86400000).toISOString().split('T')[0],
+        recommendedBrew: recommendedBrew || "V60 Pour Over, Aeropress, Espresso"
+      },
+      packagingData: {
+        packBatchNumber: "PKG-2026-" + padded,
+        packSizeGrams: 250,
+        numberOfPacks: Math.floor((outKg * 1000) / 250),
+        totalWeightKg: outKg
+      },
+      isMarketplaceAvailable: true,
+      marketplacePricePerKg: price
+    };
+
+    this.data.lots = this.data.lots || [];
+    this.data.lots.unshift(newRoastedLot);
+
+    // List to Roasted Bean Marketplace
+    this.data.marketplaceListings = this.data.marketplaceListings || { cherry: [], greenBean: [], roasted: [] };
+    this.data.marketplaceListings.roasted = this.data.marketplaceListings.roasted || [];
+    this.data.marketplaceListings.roasted.unshift({
+      id: "mkt-rb-" + Date.now(),
+      lotId: newRoastedLot.id,
+      lotNumber: newRoastedLot.lotNumber,
+      title: newRoastedLot.productName,
+      roasterName: user.fullName,
+      roasterOperator: newRoastedLot.roastingData.roasterOperator,
+      originSummary: (inputLot.processingData?.originFarmer || "Petani") + " &bull; " + (inputLot.processingData?.methodName || "Specialty"),
+      roastLevel: newRoastedLot.roastingData.roastLevel,
+      tastingNotes: newRoastedLot.roastingData.tastingNotes,
+      agtron: newRoastedLot.roastingData.agtronScore,
+      roastDate: newRoastedLot.roastingData.roastDate,
+      availableWeightKg: outKg,
+      pricePerKg: price,
+      status: "AVAILABLE",
+      createdAt: new Date().toISOString().split('T')[0]
+    });
+
+    if (window.BlockchainLedger) {
+      window.BlockchainLedger.recordEvent({
+        eventType: 'ROASTING_COMPLETED',
+        lotId: newRoastedLot.lotNumber,
+        actorId: user.id,
+        actorRole: 'ROASTERY',
+        payload: {
+          lotNumber: newRoastedLot.lotNumber,
+          inputGreenBeanLot: inputLot.lotNumber,
+          roastedWeightKg: outKg,
+          roastLevel: newRoastedLot.roastingData.roastLevel,
+          weightLossPct: weightLossPct,
+          tastingNotes: newRoastedLot.roastingData.tastingNotes
+        },
+        remarks: 'Proses sangrai selesai dan ditawarkan ke Marketplace Kafe'
+      });
+    }
+
+    this.save();
+    this.logAudit('ROAST_COFFEE', 'LOT', newRoastedLot.id, null, newRoastedLot);
+    return { success: true, roastedLot: newRoastedLot };
+  }
+
+  buyRoastedLot(listingId) {
+    const user = this.currentUser || this.data.users.find(u => u.role === 'CAFE_OWNER');
+    this.data.marketplaceListings = this.data.marketplaceListings || { cherry: [], greenBean: [], roasted: [] };
+    const listing = (this.data.marketplaceListings.roasted || []).find(l => l.id === listingId);
+    if (!listing) return { success: false, message: 'Listing roasted bean tidak ditemukan' };
+    if (listing.status !== 'AVAILABLE') return { success: false, message: 'Listing sudah dibeli' };
+
+    listing.status = 'PURCHASED';
+    listing.buyerId = user.id;
+    listing.buyerName = user.fullName;
+    listing.purchasedAt = new Date().toISOString();
+
+    const lot = this.getLotById(listing.lotId);
+    if (lot) {
+      lot.cafeOwnerId = user.id;
+      lot.cafeOrganizationId = user.organizationId;
+    }
+
+    if (window.BlockchainLedger && lot) {
+      window.BlockchainLedger.recordEvent({
+        eventType: 'ROASTED_COFFEE_PURCHASED_BY_CAFE',
+        lotId: lot.lotNumber,
+        actorId: user.id,
+        actorRole: 'CAFE_OWNER',
+        payload: {
+          lotNumber: lot.lotNumber,
+          boughtBy: user.fullName,
+          weightKg: listing.availableWeightKg,
+          pricePerKg: listing.pricePerKg
+        },
+        remarks: 'Roasted Coffee dibeli oleh Pemilik Kafe via B2B Marketplace'
+      });
+    }
+
+    this.save();
+    this.logAudit('BUY_ROASTED_LOT', 'MARKETPLACE', listing.id, null, listing);
+    return { success: true, listing, lot };
+  }
+
+  createCupBatch({ inputRoastedLotId, menuName, baristaName, brewMethod, cupCount, cupNotes }) {
+    const user = this.currentUser || this.data.users.find(u => u.role === 'CAFE_OWNER');
+    const roastedLot = this.getLotById(inputRoastedLotId);
+    if (!roastedLot) return { success: false, message: 'Biji kopi sangrai tidak ditemukan' };
+
+    const counter = (this.data.cupBatches || []).length + 1;
+    const padded = String(counter).padStart(6, '0');
+    const cupCode = "CT-CUP-2026-" + padded;
+
+    // Resolve complete provenance back to root
+    const genealogy = this.getLotGenealogyTree(roastedLot.id);
+    const rootCherry = genealogy?.rootLot || this.data.lots.find(l => l.lotType === 'CHERRY');
+    const greenBean = (genealogy?.lineage || []).find(l => l.lotType === 'GREEN_BEAN') || this.data.lots.find(l => l.lotType === 'GREEN_BEAN');
+
+    const newCup = {
+      id: "cup-" + Date.now(),
+      cupCode,
+      menuName: menuName || "Single Origin Specialty Coffee",
+      cafeId: user.organizationId || "org-cafe-01",
+      cafeName: user.fullName,
+      baristaName: baristaName || "Barista On Duty",
+      brewMethod: brewMethod || "V60 Pour Over",
+      cupCount: parseInt(cupCount) || 50,
+      brewDate: new Date().toISOString().split('T')[0],
+      roastedLotId: roastedLot.id,
+      roastedLotNumber: roastedLot.lotNumber,
+      tastingNotes: roastedLot.roastingData?.tastingNotes || "Sweet, Fruity, Balanced",
+      farmerName: rootCherry?.harvestData?.farmerName || "Pak Budi Santoso",
+      farmName: (rootCherry?.harvestData?.farmName || "Kebun Lereng Talang") + " (" + (rootCherry?.harvestData?.altitudeMasl || 1450) + " mdpl)",
+      processorName: greenBean?.processingData?.methodName || "Yellow Honey Process",
+      roasterName: (roastedLot.roastingData?.roasterOperator || "Roaster") + " (" + (roastedLot.roastingData?.roastLevel || "Medium") + ")",
+      cupNotes: cupNotes || "Diseduh segar dengan air suhu 92°C rasio 1:15.",
+      publicTraceUrl: "https://circulartrace.id/trace/" + cupCode,
+      createdAt: new Date().toISOString()
+    };
+
+    this.data.cupBatches = this.data.cupBatches || [];
+    this.data.cupBatches.unshift(newCup);
+
+    if (window.BlockchainLedger) {
+      window.BlockchainLedger.recordEvent({
+        eventType: 'CUP_BARCODE_ISSUED',
+        lotId: cupCode,
+        actorId: user.id,
+        actorRole: 'CAFE_OWNER',
+        payload: {
+          cupCode: cupCode,
+          menuName: newCup.menuName,
+          cafe: user.fullName,
+          barista: newCup.baristaName,
+          roastedLot: roastedLot.lotNumber,
+          farmer: newCup.farmerName
+        },
+        remarks: 'Stiker Barcode / QR Cup Kopi diterbitkan untuk konsumen meja kafe'
+      });
+    }
+
+    this.save();
+    this.logAudit('CREATE_CUP_BATCH', 'CUP_BATCH', newCup.id, null, newCup);
+    return { success: true, cupBatch: newCup };
+  }
+
+  getCupBatchByCode(code) {
+    this.data.cupBatches = this.data.cupBatches || [];
+    return this.data.cupBatches.find(c => c.cupCode === code || c.id === code);
+  }
+
 }
+
 
 window.CircularTraceDB = new CircularTraceDatabase();

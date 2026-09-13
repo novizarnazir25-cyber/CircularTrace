@@ -1,5 +1,5 @@
 ﻿/**
- * CIRCULARTRACE - Authentication & RBAC Switcher Component
+ * CIRCULARTRACE - Authentication & 4-Tier Multi-User RBAC Switcher
  */
 
 window.AuthModal = {
@@ -26,19 +26,18 @@ window.AuthModal = {
   renderModal(modal) {
     const db = window.CircularTraceDB;
     const users = db.data.users || [];
-    const orgs = db.data.organizations || [];
 
     modal.innerHTML = `
-      <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-[#e5e0d8] modal-card">
+      <div class="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border border-[#e5e0d8] modal-card max-h-[90vh] flex flex-col">
         <!-- HEADER -->
-        <div class="bg-gradient-to-r from-[#2c1810] to-[#3d2314] px-6 py-5 text-white flex items-center justify-between">
+        <div class="bg-gradient-to-r from-[#2c1810] to-[#3d2314] px-6 py-5 text-white flex items-center justify-between flex-shrink-0">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[#10b981]">
               <i data-lucide="shield-check" class="w-6 h-6"></i>
             </div>
             <div>
               <h3 class="font-bold text-lg text-white">CircularTrace Portal</h3>
-              <p class="text-xs text-[#d6cebf]">Role-Based Access Control (RBAC)</p>
+              <p class="text-xs text-[#d6cebf]">Hirarki 4-Tier Rapi & Multi-User RBAC</p>
             </div>
           </div>
           <button id="btn-close-auth" class="text-white/60 hover:text-white transition">
@@ -46,162 +45,117 @@ window.AuthModal = {
           </button>
         </div>
 
-        <!-- QUICK 1-CLICK ROLE SWITCHER (FOR EVALUATION & SPEED) -->
-        <div class="bg-[#fcfaf8] p-4 border-b border-[#ece7e1]">
-          <div class="flex items-center justify-between mb-2">
+        <!-- QUICK 1-CLICK MULTI-USER ROLE SWITCHER (ORGANIZED BY TIER) -->
+        <div class="bg-[#fcfaf8] p-5 border-b border-[#ece7e1] overflow-y-auto space-y-4">
+          <div class="flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider text-[#7c4d32] flex items-center gap-1.5">
-              <i data-lucide="zap" class="w-3.5 h-3.5 text-[#d97706]"></i>
-              <span>Demo Quick Login (Pilih Peran):</span>
+              <i data-lucide="zap" class="w-4 h-4 text-[#d97706]"></i>
+              <span>Pilih Akun Pengguna (Simulasi Multi-User per Tier):</span>
             </span>
-            <span class="text-[11px] text-[#78716c]">Tanpa ketik kata sandi</span>
+            <span class="text-[10px] text-[#15803d] font-bold bg-[#f0fdf4] px-2 py-0.5 rounded border border-[#bbf7d0]">1-Click Login</span>
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#f0fdf4] hover:border-[#15803d] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="FARMER">
-              <i data-lucide="sprout" class="w-3.5 h-3.5 text-[#15803d]"></i>
-              <span class="truncate">Petani</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#fef3c7] hover:border-[#d97706] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="FARMER_VERIFIER">
-              <i data-lucide="clipboard-check" class="w-3.5 h-3.5 text-[#d97706]"></i>
-              <span class="truncate">Verif. Petani</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#eff6ff] hover:border-[#2563eb] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="PROCESSOR">
-              <i data-lucide="factory" class="w-3.5 h-3.5 text-[#2563eb]"></i>
-              <span class="truncate">Processor</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#f3e8ff] hover:border-[#9333ea] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="PROCESSOR_VERIFIER">
-              <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-[#9333ea]"></i>
-              <span class="truncate">Verif. Processor</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#fef2f2] hover:border-[#dc2626] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="WAREHOUSE_EXPORTER">
-              <i data-lucide="warehouse" class="w-3.5 h-3.5 text-[#dc2626]"></i>
-              <span class="truncate">Gudang / Ekspor</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#e0e7ff] hover:border-[#4f46e5] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="WAREHOUSE_QA_VERIFIER">
-              <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-[#4f46e5]"></i>
-              <span class="truncate">QA Gudang</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#fdf2f8] hover:border-[#db2777] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="ROASTERY">
-              <i data-lucide="flame" class="w-3.5 h-3.5 text-[#db2777]"></i>
-              <span class="truncate">Roastery</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-white hover:bg-[#ecfdf5] hover:border-[#059669] border border-[#e5e0d8] rounded-lg text-xs font-medium text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="ROASTERY_VERIFIER">
-              <i data-lucide="award" class="w-3.5 h-3.5 text-[#059669]"></i>
-              <span class="truncate">Verif. Roastery</span>
-            </button>
-            <button class="btn-quick-role px-2 py-1.5 bg-[#f7f1ec] hover:bg-[#2c1810] hover:text-white border border-[#d6cebf] rounded-lg text-xs font-bold text-[#2c1810] text-left transition flex items-center gap-1.5" data-role="PRINCIPAL_ADMIN">
-              <i data-lucide="crown" class="w-3.5 h-3.5 text-[#d97706]"></i>
-              <span class="truncate">Principal Admin</span>
-            </button>
-          </div>
-        </div>
 
-        <!-- TABS (LOGIN VS REGISTER) -->
-        <div class="px-6 pt-4">
-          <div class="flex border-b border-[#ece7e1]">
-            <button id="tab-btn-login" class="pb-3 px-4 font-semibold text-sm transition ${this.activeTab === 'login' ? 'text-[#2c1810] border-b-2 border-[#2c1810]' : 'text-[#78716c] hover:text-[#2c1810]'}">
-              Masuk Akun
+          <!-- TIER 1: PETANI -->
+          <div class="space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#15803d] flex items-center gap-1">
+              <span>🌿 Tier 1: Petani Kopi (Kebun & Panen Ceri)</span>
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#f0fdf4] border border-[#d6cebf] hover:border-[#15803d] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-farmer-budi">
+                <div class="font-bold text-[#2c1810]">Pak Budi Santoso</div>
+                <div class="text-[10px] text-[#78716c]">Solok (1.450 mdpl)</div>
+              </button>
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#f0fdf4] border border-[#d6cebf] hover:border-[#15803d] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-farmer-wayan">
+                <div class="font-bold text-[#2c1810]">Pak Wayan Sudarta</div>
+                <div class="text-[10px] text-[#78716c]">Bali (1.300 mdpl)</div>
+              </button>
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#f0fdf4] border border-[#d6cebf] hover:border-[#15803d] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-farmer-aman">
+                <div class="font-bold text-[#2c1810]">Aman Gayo</div>
+                <div class="text-[10px] text-[#78716c]">Aceh (1.550 mdpl)</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- TIER 2: PENGOLAH -->
+          <div class="space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#2563eb] flex items-center gap-1">
+              <span>🏭 Tier 2: Pengolah Kopi (Wet & Dry Mill & Green Bean)</span>
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#eff6ff] border border-[#d6cebf] hover:border-[#2563eb] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-proc-solok">
+                <div class="font-bold text-[#2c1810]">Ir. Doni Pratama</div>
+                <div class="text-[10px] text-[#78716c]">Koperasi Solok Radjo Mandiri</div>
+              </button>
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#eff6ff] border border-[#d6cebf] hover:border-[#2563eb] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-proc-gayo">
+                <div class="font-bold text-[#2c1810]">Tengku Malik</div>
+                <div class="text-[10px] text-[#78716c]">CV Gayo Highland Wet Mill</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- TIER 3: ROASTERY -->
+          <div class="space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#db2777] flex items-center gap-1">
+              <span>🔥 Tier 3: Roaster (Sangrai & Packaging)</span>
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#fdf2f8] border border-[#d6cebf] hover:border-[#db2777] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-roast-senja">
+                <div class="font-bold text-[#2c1810]">Arif Hidayat</div>
+                <div class="text-[10px] text-[#78716c]">Senja Roasting Lab Jakarta</div>
+              </button>
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#fdf2f8] border border-[#d6cebf] hover:border-[#db2777] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-roast-kencana">
+                <div class="font-bold text-[#2c1810]">Hendra Gunawan</div>
+                <div class="text-[10px] text-[#78716c]">Kencana Craft Roastery Surabaya</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- TIER 4: PEMILIK KAFE & BARISTA -->
+          <div class="space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#ea580c] flex items-center gap-1">
+              <span>☕ Tier 4: Pemilik Kafe & Barista (Menu Seduh & QR Cup)</span>
+            </span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#fff7ed] border border-[#d6cebf] hover:border-[#ea580c] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-cafe-sudut">
+                <div class="font-bold text-[#2c1810]">Reza Fahmi</div>
+                <div class="text-[10px] text-[#78716c]">Cafe Sudut Temu Jakarta</div>
+              </button>
+              <button class="btn-quick-user p-2.5 bg-white hover:bg-[#fff7ed] border border-[#d6cebf] hover:border-[#ea580c] rounded-xl text-left transition text-xs shadow-sm" data-user-id="usr-cafe-selasar">
+                <div class="font-bold text-[#2c1810]">Dinda Kirana</div>
+                <div class="text-[10px] text-[#78716c]">Kopi Selasar Bandung</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- TIER 0: PRINCIPAL ADMIN -->
+          <div class="pt-2 border-t border-[#ece7e1] flex items-center justify-between">
+            <button class="btn-quick-user px-4 py-2 bg-[#2c1810] hover:bg-[#1a0f0a] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow" data-user-id="usr-admin">
+              <i data-lucide="crown" class="w-3.5 h-3.5 text-[#facc15]"></i>
+              <span>Super Admin / Auditor Sistem</span>
             </button>
-            <button id="tab-btn-register" class="pb-3 px-4 font-semibold text-sm transition ${this.activeTab === 'register' ? 'text-[#2c1810] border-b-2 border-[#2c1810]' : 'text-[#78716c] hover:text-[#2c1810]'}">
-              Registrasi Stakeholder Baru
+            <button onclick="window.AppRouter.navigate('consumer-dpp', { lotId: 'CT-CUP-2026-000001', isCup: true }); window.AuthModal.close();" class="px-4 py-2 bg-[#ea580c] hover:bg-[#c2410c] text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow">
+              <i data-lucide="coffee" class="w-3.5 h-3.5"></i>
+              <span>Simulasi Scan Cup Konsumen</span>
             </button>
           </div>
-        </div>
-
-        <!-- BODY FORMS -->
-        <div class="p-6">
-          ${this.activeTab === 'login' ? `
-            <form id="form-login" class="space-y-4">
-              <div>
-                <label class="block text-xs font-bold text-[#5c3822] uppercase tracking-wider mb-1">Email Stakeholder</label>
-                <input 
-                  id="login-email" 
-                  type="email" 
-                  required 
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-[#d6cebf] bg-[#fcfaf8] text-sm focus:outline-none focus:border-[#2c1810]" 
-                  value="admin@circulartrace.id"
-                />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-[#5c3822] uppercase tracking-wider mb-1">Kata Sandi</label>
-                <input 
-                  id="login-password" 
-                  type="password" 
-                  required 
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-[#d6cebf] bg-[#fcfaf8] text-sm focus:outline-none focus:border-[#2c1810]" 
-                  value="password123"
-                />
-              </div>
-              <div class="flex items-center justify-between text-xs text-[#78716c]">
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" checked class="rounded text-[#15803d]" />
-                  <span>Ingat sesi saya</span>
-                </label>
-                <a href="#" class="text-[#15803d] hover:underline" onclick="alert('Link reset kata sandi dikirim ke email terdaftar.')">Lupa Kata Sandi?</a>
-              </div>
-              <button type="submit" class="w-full py-3 bg-[#2c1810] hover:bg-[#3d2314] text-white font-bold text-sm rounded-xl transition shadow">
-                Masuk ke Dashboard
-              </button>
-            </form>
-          ` : `
-            <form id="form-register" class="space-y-3">
-              <div>
-                <label class="block text-xs font-bold text-[#5c3822] uppercase tracking-wider mb-1">Nama Lengkap PIC</label>
-                <input id="reg-name" type="text" required class="w-full px-3.5 py-2 rounded-xl border border-[#d6cebf] bg-[#fcfaf8] text-sm" placeholder="Contoh: Rahmat Hidayat" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-[#5c3822] uppercase tracking-wider mb-1">Email Resmi</label>
-                <input id="reg-email" type="email" required class="w-full px-3.5 py-2 rounded-xl border border-[#d6cebf] bg-[#fcfaf8] text-sm" placeholder="rahmat@koperasikopi.id" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-[#5c3822] uppercase tracking-wider mb-1">Pilih Peran Stakeholder</label>
-                <select id="reg-role" class="w-full px-3.5 py-2 rounded-xl border border-[#d6cebf] bg-[#fcfaf8] text-sm">
-                  <option value="FARMER">1. Farmer / Petani</option>
-                  <option value="FARMER_VERIFIER">2. Farmer Verifier / Verifikator Petani</option>
-                  <option value="PROCESSOR">3. Processor / Pengolah Ceri</option>
-                  <option value="PROCESSOR_VERIFIER">4. Processor Verifier / Verifikator Pengolah</option>
-                  <option value="WAREHOUSE_EXPORTER">5. Warehouse / Eksportir Green Bean</option>
-                  <option value="WAREHOUSE_QA_VERIFIER">6. Warehouse QA Verifier</option>
-                  <option value="ROASTERY">7. Roastery / Sangrai Kopi</option>
-                  <option value="ROASTERY_VERIFIER">8. Roastery Verifier</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-[#5c3822] uppercase tracking-wider mb-1">Organisasi / Koperasi Terkait</label>
-                <select id="reg-org" class="w-full px-3.5 py-2 rounded-xl border border-[#d6cebf] bg-[#fcfaf8] text-sm">
-                  ${orgs.map(o => `<option value="${o.id}">${o.name} (${o.type})</option>`).join('')}
-                </select>
-              </div>
-              <div class="p-2.5 rounded-xl bg-[#fffbeb] border border-[#fde68a] text-xs text-[#92400e] flex items-start gap-2">
-                <i data-lucide="info" class="w-4 h-4 flex-shrink-0 mt-0.5"></i>
-                <span>Akun baru akan berstatus <em>Pending Activation</em> sampai disetujui Principal Admin.</span>
-              </div>
-              <button type="submit" class="w-full py-2.5 bg-[#15803d] hover:bg-[#166534] text-white font-bold text-sm rounded-xl transition shadow">
-                Kirim Pendaftaran
-              </button>
-            </form>
-          `}
         </div>
       </div>
     `;
 
-    // Event listeners
-    document.getElementById('btn-close-auth')?.addEventListener('click', () => this.close());
+    this.bindEvents(modal);
+    if (window.lucide) window.lucide.createIcons();
+  },
 
-    document.getElementById('tab-btn-login')?.addEventListener('click', () => {
-      this.activeTab = 'login';
-      this.renderModal(modal);
+  bindEvents(modal) {
+    modal.querySelector('#btn-close-auth')?.addEventListener('click', () => {
+      this.close();
     });
 
-    document.getElementById('tab-btn-register')?.addEventListener('click', () => {
-      this.activeTab = 'register';
-      this.renderModal(modal);
-    });
-
-    // Quick role buttons
-    modal.querySelectorAll('.btn-quick-role').forEach(btn => {
+    modal.querySelectorAll('.btn-quick-user').forEach(btn => {
       btn.addEventListener('click', () => {
-        const role = btn.getAttribute('data-role');
-        const targetUser = users.find(u => u.role === role);
+        const userId = btn.getAttribute('data-user-id');
+        const db = window.CircularTraceDB;
+        const targetUser = (db.data.users || []).find(u => u.id === userId);
         if (targetUser) {
           db.setCurrentUser(targetUser);
           this.close();
@@ -209,39 +163,5 @@ window.AuthModal = {
         }
       });
     });
-
-    // Login form submit
-    document.getElementById('form-login')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const email = document.getElementById('login-email').value;
-      const pass = document.getElementById('login-password').value;
-      const res = db.login(email, pass);
-      if (res.success) {
-        this.close();
-        window.AppRouter.navigate('dashboard');
-      } else {
-        alert(res.message);
-      }
-    });
-
-    // Register form submit
-    document.getElementById('form-register')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = document.getElementById('reg-name').value;
-      const email = document.getElementById('reg-email').value;
-      const role = document.getElementById('reg-role').value;
-      const orgId = document.getElementById('reg-org').value;
-
-      const res = db.registerUser({ fullName: name, email, role, organizationId: orgId });
-      if (res.success) {
-        alert(`Registrasi berhasil!\nAkun atas nama ${name} (${role}) telah didaftarkan. Harap tunggu persetujuan Principal Admin.`);
-        this.activeTab = 'login';
-        this.renderModal(modal);
-      } else {
-        alert(res.message);
-      }
-    });
-
-    if (window.lucide) window.lucide.createIcons();
   }
 };

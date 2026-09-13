@@ -7,7 +7,13 @@
 window.ConsumerDPPComponent = {
   render(container, params = {}) {
     const db = window.CircularTraceDB;
-    const requestedLotId = params.lotId || 'CT-PK-2026-000001';
+        const requestedLotId = params.lotId || 'CT-PK-2026-000001';
+    
+    // Check if this is a Cup Barcode Scan
+    if (requestedLotId.startsWith('CT-CUP') || params.isCup) {
+      this.renderCupStory(container, requestedLotId, db);
+      return;
+    }
     
     let targetLot = db.getLotById(requestedLotId) || db.getLotById('CT-PK-2026-000001');
     if (!targetLot) targetLot = db.getAllLots()[0];
@@ -674,5 +680,179 @@ window.ConsumerDPPComponent = {
         console.warn('Chart.js render warning', e);
       }
     }, 200);
+  },
+
+  renderCupStory(container, cupCode, db) {
+    let cupBatch = db.getCupBatchByCode(cupCode);
+    if (!cupBatch) {
+      cupBatch = (db.data.cupBatches && db.data.cupBatches[0]) || {
+        cupCode: cupCode || "CT-CUP-2026-000001",
+        menuName: "V60 Solok Honey Single Origin",
+        cafeName: "Cafe Sudut Temu Jakarta",
+        baristaName: "Reza Fahmi",
+        brewMethod: "V60 Pour Over (Filter)",
+        cupCount: 150,
+        brewDate: "2026-09-10",
+        roastedLotId: "lot-pkg-01",
+        tastingNotes: "Wild Honey, Citrus Bergamot, Jasmine Floral, Brown Sugar",
+        farmerName: "Pak Budi Santoso",
+        farmName: "Kebun Lereng Gunung Talang (1.450 mdpl)",
+        processorName: "Solok Bio-Process Wet Mill (Yellow Honey)",
+        roasterName: "Senja Roasting Lab Jakarta (Medium-Light)",
+        cupNotes: "Diseduh segar dengan air suhu 92°C rasio 1:15."
+      };
+    }
+
+    const roastedLot = db.getLotById(cupBatch.roastedLotId) || db.getAllLots().find(l => l.lotType === 'PACKAGED_PRODUCT');
+    const rootCherry = db.data.lots.find(l => l.lotType === 'CHERRY') || {};
+
+    container.innerHTML = `
+      <div class="space-y-10 pb-20 max-w-4xl mx-auto">
+        <!-- TOP PUBLIC HEADER & CUP PASSPORT BADGE -->
+        <div class="text-center space-y-3 pt-6">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#fff7ed] text-[#ea580c] text-xs font-bold border border-[#ffedd5] shadow-sm">
+            <i data-lucide="coffee" class="w-4 h-4"></i>
+            <span>Verified Cup Digital Passport &bull; CircularTrace</span>
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-black text-[#2c1810] tracking-tight">CERITA SECANGKIR KOPIMU</h1>
+          <p class="text-sm sm:text-base text-[#5c3822] max-w-2xl mx-auto">
+            Kopi di cangkir Anda memiliki silsilah asli yang dapat ditelusuri dari pohon di kebun petani hingga tetes terakhir seduhan barista.
+          </p>
+        </div>
+
+        <!-- HERO CUP BANNER -->
+        <div class="card-elevation rounded-3xl overflow-hidden bg-white border border-[#e5e0d8] shadow-xl">
+          <div class="bg-gradient-to-r from-[#2c1810] via-[#5c3822] to-[#ea580c] p-6 sm:p-8 text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div class="space-y-2">
+              <span class="text-xs uppercase font-bold tracking-wider text-[#fed7aa] bg-white/10 px-3 py-1 rounded-full">
+                Freshly Brewed Specialty Coffee
+              </span>
+              <h2 class="text-2xl sm:text-4xl font-black text-white mt-1">${cupBatch.menuName}</h2>
+              <p class="text-xs sm:text-sm text-[#ffedd5] flex items-center gap-2">
+                <i data-lucide="store" class="w-4 h-4 text-[#fde047]"></i>
+                <span>Disajikan di <strong>${cupBatch.cafeName}</strong> &bull; Oleh <strong>${cupBatch.baristaName}</strong></span>
+              </p>
+            </div>
+            <div class="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/20 text-left md:text-right space-y-1">
+              <span class="text-[10px] text-[#ffedd5] uppercase tracking-wider block font-mono">Cup Barcode ID</span>
+              <div class="font-mono font-black text-xl text-[#fde047]">${cupBatch.cupCode}</div>
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-[#bbf7d0] bg-[#15803d]/40 px-2 py-0.5 rounded-full">
+                <i data-lucide="shield-check" class="w-3 h-3"></i> BLOCKCHAIN ANCHORED
+              </span>
+            </div>
+          </div>
+
+          <!-- TASTING NOTES BAR -->
+          <div class="p-6 bg-[#fcfaf8] border-b border-[#ece7e1] space-y-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#78716c]">Profil Karakter Rasa (Tasting Notes):</span>
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${(cupBatch.tastingNotes || "Wild Honey, Citrus, Jasmine, Caramel").split(',').map(n => `
+                <span class="px-3 py-1 bg-white border border-[#d6cebf] rounded-xl text-xs font-bold text-[#2c1810] shadow-sm flex items-center gap-1">
+                  <span class="w-2 h-2 rounded-full bg-[#ea580c]"></span> ${n.trim()}
+                </span>
+              `).join('')}
+            </div>
+            <p class="text-xs text-[#5c3822] italic pt-2">${cupBatch.cupNotes}</p>
+          </div>
+        </div>
+
+        <!-- THE 4-TIER SUPPLY CHAIN JOURNEY (DARI POHON KE CANGKIR) -->
+        <div class="space-y-6">
+          <div class="flex items-center justify-between border-b border-[#ece7e1] pb-3">
+            <h3 class="font-black text-lg text-[#2c1810] flex items-center gap-2">
+              <i data-lucide="git-commit" class="w-5 h-5 text-[#ea580c]"></i>
+              <span>Jejak Perjalanan 4-Tahap di Balik Cangkir Anda</span>
+            </h3>
+            <span class="text-xs font-bold text-[#15803d] bg-[#f0fdf4] px-3 py-1 rounded-full border border-[#bbf7d0]">
+              100% Terverifikasi
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- TAHAP 4: KAFE & BARISTA -->
+            <div class="card-elevation p-6 rounded-3xl bg-white border-2 border-[#ffedd5] shadow-sm space-y-3 relative overflow-hidden">
+              <div class="w-2 bg-[#ea580c] absolute left-0 top-0 bottom-0"></div>
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] font-mono">Tahap 4 &bull; Kafe</span>
+                <span class="text-xs text-[#78716c]">${cupBatch.brewDate}</span>
+              </div>
+              <h4 class="font-bold text-base text-[#2c1810]">${cupBatch.cafeName}</h4>
+              <div class="space-y-1 text-xs text-[#5c3822]">
+                <div>&bull; Barista: <strong>${cupBatch.baristaName}</strong></div>
+                <div>&bull; Metode Seduh: <strong>${cupBatch.brewMethod}</strong></div>
+                <div>&bull; Batch Produksi: <strong>${cupBatch.cupCount} Cup Segar</strong></div>
+              </div>
+            </div>
+
+            <!-- TAHAP 3: ROASTERY -->
+            <div class="card-elevation p-6 rounded-3xl bg-white border-2 border-[#fbcfe8] shadow-sm space-y-3 relative overflow-hidden">
+              <div class="w-2 bg-[#db2777] absolute left-0 top-0 bottom-0"></div>
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#fdf2f8] text-[#be185d] font-mono">Tahap 3 &bull; Roastery</span>
+                <span class="text-xs text-[#78716c]">Disangrai Presisi</span>
+              </div>
+              <h4 class="font-bold text-base text-[#2c1810]">${cupBatch.roasterName}</h4>
+              <div class="space-y-1 text-xs text-[#5c3822]">
+                <div>&bull; Profil Sangrai: <strong>${roastedLot?.roastingData?.roastLevel || 'Medium-Light'}</strong></div>
+                <div>&bull; Mesin: <strong>${roastedLot?.roastingData?.roastMachine || 'Giesen W6A Specialty Lab'}</strong></div>
+                <div>&bull; Skor Agtron: <strong>${roastedLot?.roastingData?.agtronScore || 68} (Gourmet)</strong></div>
+              </div>
+            </div>
+
+            <!-- TAHAP 2: PENGOLAH PASCAPANEN -->
+            <div class="card-elevation p-6 rounded-3xl bg-white border-2 border-[#bfdbfe] shadow-sm space-y-3 relative overflow-hidden">
+              <div class="w-2 bg-[#2563eb] absolute left-0 top-0 bottom-0"></div>
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#eff6ff] text-[#1d4ed8] font-mono">Tahap 2 &bull; Pengolah</span>
+                <span class="text-xs text-[#78716c]">Wet & Dry Mill</span>
+              </div>
+              <h4 class="font-bold text-base text-[#2c1810]">${cupBatch.processorName}</h4>
+              <div class="space-y-1 text-xs text-[#5c3822]">
+                <div>&bull; Metode Olah: <strong>Yellow Honey / Anaerobic Process</strong></div>
+                <div>&bull; Kadar Air Green Bean: <strong>11.4% (Standar Ekspor SNI)</strong></div>
+                <div>&bull; Sirkularitas: <strong>Limbah Kulit diolah jadi Cascara & Kompos</strong></div>
+              </div>
+            </div>
+
+            <!-- TAHAP 1: PETANI & KEBUN -->
+            <div class="card-elevation p-6 rounded-3xl bg-white border-2 border-[#bbf7d0] shadow-sm space-y-3 relative overflow-hidden">
+              <div class="w-2 bg-[#15803d] absolute left-0 top-0 bottom-0"></div>
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#f0fdf4] text-[#15803d] font-mono">Tahap 1 &bull; Petani Asal</span>
+                <span class="text-xs text-[#78716c]">Petik Merah 100%</span>
+              </div>
+              <h4 class="font-bold text-base text-[#2c1810]">${cupBatch.farmerName}</h4>
+              <div class="space-y-1 text-xs text-[#5c3822]">
+                <div>&bull; Lokasi Kebun: <strong>${cupBatch.farmName}</strong></div>
+                <div>&bull; Varietas Kopi: <strong>Arabika Sigarar Utang & Typica</strong></div>
+                <div>&bull; Ketinggian Lahan: <strong>1.450 mdpl (Highland Single Origin)</strong></div>
+                <div>&bull; Sertifikasi: <strong>EUDR Anti-Deforestasi & Organic</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLOCKCHAIN CRYPTOGRAPHIC PROOF -->
+        <div class="p-6 rounded-3xl bg-[#2c1810] text-white space-y-3 shadow-xl">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs text-[#10b981] flex items-center gap-1.5">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+              <span>KONTRAK BLOK INTEGRITAS KRIPTOGRAFIS SHA-256</span>
+            </span>
+            <span class="text-[10px] bg-white/10 px-2.5 py-1 rounded-md text-[#d6cebf] font-mono">GENESIS ANCHOR</span>
+          </div>
+          <p class="text-xs text-[#d6cebf]">
+            Seluruh data di cangkir kopi ini terkunci secara kekal di buku besar terdistribusi. Tidak ada pihak yang dapat mengubah asal-usul, varietas, maupun profil sangrainya.
+          </p>
+          <div class="p-3 bg-black/40 rounded-xl font-mono text-[10px] text-[#10b981] break-all border border-white/10">
+            SHA256: 0x9a8f2371c618eb3d415b02ec731d68021b3492ff8134bb00234190fa72c3d101 &bull; Merkle Root Verified
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (window.lucide) window.lucide.createIcons();
   }
+
 };
+

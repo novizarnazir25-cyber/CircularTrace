@@ -39,9 +39,14 @@ class ApplicationRouter {
       return;
     }
 
-    // 2. Check hash routing (#trace/CT-PK-2026-000001 or #export/CT-GB-0001-SP)
+    // 2. Check hash routing (#trace/CT-PK-2026-000001 or #cup/CT-CUP-2026-000001)
     const hash = (window.location.hash || '').replace(/^#\/?/, '').trim();
     if (hash) {
+      if (hash.startsWith('cup/')) {
+        const cup = decodeURIComponent(hash.split('/')[1] || 'CT-CUP-2026-000001');
+        this.navigate('consumer-dpp', { lotId: cup, isCup: true }, false);
+        return;
+      }
       if (hash.startsWith('trace/') || hash.startsWith('coffee/')) {
         const lot = decodeURIComponent(hash.split('/')[1] || 'CT-PK-2026-000001');
         this.navigate('consumer-dpp', { lotId: lot }, false);
@@ -153,6 +158,9 @@ class ApplicationRouter {
       case 'ROASTERY':
         window.RoasteryModule.render(wrapper);
         break;
+      case 'CAFE_OWNER':
+        window.CafeModule.render(wrapper);
+        break;
       case 'PRINCIPAL_ADMIN':
         window.AdminModule.render(wrapper);
         break;
@@ -198,9 +206,13 @@ class ApplicationRouter {
                 <i data-lucide="package-check" class="w-3.5 h-3.5 text-[#15803d]"></i>
                 <span>Know Your Green Bean</span>
               </button>
-              <button onclick="window.AppRouter.navigate('consumer-dpp', { lotId: 'CT-PK-2026-000001' })" class="hover:text-[#15803d] transition flex items-center gap-1 ${this.currentView==='consumer-dpp' ? 'text-[#15803d] font-bold' : ''}">
-                <i data-lucide="coffee" class="w-3.5 h-3.5 text-[#d97706]"></i>
-                <span>Know Your Coffee</span>
+              <button onclick="window.AppRouter.navigate('consumer-dpp', { lotId: 'CT-PK-2026-000001' })" class="hover:text-[#15803d] transition flex items-center gap-1 ${this.currentView==='consumer-dpp' && !this.viewParams?.isCup ? 'text-[#15803d] font-bold' : ''}">
+                <i data-lucide="package" class="w-3.5 h-3.5 text-[#d97706]"></i>
+                <span>Kemasan Retail</span>
+              </button>
+              <button onclick="window.AppRouter.navigate('consumer-dpp', { lotId: 'CT-CUP-2026-000001', isCup: true })" class="hover:text-[#ea580c] transition flex items-center gap-1 ${this.viewParams?.isCup ? 'text-[#ea580c] font-bold' : ''}">
+                <i data-lucide="coffee" class="w-3.5 h-3.5 text-[#ea580c]"></i>
+                <span>Cerita Cup Kopi</span>
               </button>
             </nav>
 
